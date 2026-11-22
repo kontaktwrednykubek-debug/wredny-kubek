@@ -1,9 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { Download, Printer, Filter, X, FileText } from "lucide-react";
+import { Printer, Filter, X, FileText, Files } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/utils";
+import {
+  STATUS_LABELS,
+  printOrderSlips,
+  printOrdersTable,
+  type PrintableOrder,
+} from "./printOrders";
 
 type Order = {
   id: string;
@@ -60,14 +66,6 @@ function filterOrders(orders: Order[], range: DateRange, from: string, to: strin
   });
 }
 
-const STATUS_LABELS: Record<string, string> = {
-  PENDING: "Oczekujące",
-  PAID: "Opłacone",
-  IN_PRODUCTION: "W produkcji",
-  SHIPPED: "Wysłane",
-  DELIVERED: "Dostarczone",
-  CANCELLED: "Anulowane",
-};
 
 export function OrdersExport({ orders }: Props) {
   const [open, setOpen] = React.useState(false);
@@ -80,15 +78,24 @@ export function OrdersExport({ orders }: Props) {
     .filter((o) => ["PAID", "IN_PRODUCTION", "SHIPPED", "DELIVERED"].includes(o.status))
     .reduce((s, o) => s + (o.amount_grosze ?? 0), 0);
 
-  function handlePrint() {
-    window.print();
-  }
-
   const today = new Date().toLocaleDateString("pl-PL", {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
   });
+
+  const subtitle =
+    `Wydrukowano: ${today} · Filtr: ${getDateLabel(range)}` +
+    (range === "custom" && from ? ` od ${from}` : "") +
+    (range === "custom" && to ? ` do ${to}` : "");
+
+  function handlePrint() {
+    printOrdersTable(filtered.map(toPrintable), { subtitle, revenueGr: totalRevenue });
+  }
+
+  function handlePrintEach() {
+    printOrderSlips(filtered.map(toPrintable));
+  }
 
   return (
     <>
@@ -185,6 +192,7 @@ export function OrdersExport({ orders }: Props) {
                       <th className="px-2 py-2 text-xs font-semibold">Data</th>
                       <th className="px-2 py-2 text-xs font-semibold">Status</th>
                       <th className="px-2 py-2 text-right text-xs font-semibold">Kwota</th>
+                      <th className="px-2 py-2" />
                     </tr>
                   </thead>
                   <tbody>
@@ -227,6 +235,16 @@ export function OrdersExport({ orders }: Props) {
                           <td className="px-2 py-2 text-right font-semibold text-primary">
                             {formatPrice(o.amount_grosze ?? 0)}
                           </td>
+                          <td className="px-2 py-2 text-right">
+                            <button
+                              type="button"
+                              onClick={() => printOrderSlips([toPrintable(o)])}
+                              title="Drukuj to zamówienie"
+                              className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                            >
+                              <Printer className="h-4 w-4" />
+                            </button>
+                          </td>
                         </tr>
                       );
                     })}
@@ -242,6 +260,7 @@ export function OrdersExport({ orders }: Props) {
                       <td className="px-2 py-2 text-right font-bold text-primary">
                         {formatPrice(totalRevenue ?? 0)}
                       </td>
+                      <td />
                     </tr>
                   </tfoot>
                 </table>
@@ -249,19 +268,29 @@ export function OrdersExport({ orders }: Props) {
             </div>
 
             {/* Actions */}
-            <div className="flex items-center justify-between border-t border-border px-6 py-4">
+            <div className="flex flex-col gap-3 border-t border-border px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-xs text-muted-foreground">
                 Wygenerowano: {today} · Zakres: {getDateLabel(range)}
                 {range === "custom" && from && ` (${from}`}
                 {range === "custom" && to && ` — ${to})`}
               </p>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button variant="outline" onClick={() => setOpen(false)}>
                   Zamknij
                 </Button>
+                <Button
+                  variant="outline"
+                  onClick={handlePrintEach}
+                  disabled={filtered.length === 0}
+                  className="gap-2"
+                  title="Każde zamówienie na osobnej stronie"
+                >
+                  <Files className="h-4 w-4" />
+                  Każde osobno
+                </Button>
                 <Button onClick={handlePrint} disabled={filtered.length === 0} className="gap-2">
                   <Printer className="h-4 w-4" />
-                  Drukuj / Zapisz PDF
+                  Drukuj listę / PDF
                 </Button>
               </div>
             </div>
@@ -269,107 +298,23 @@ export function OrdersExport({ orders }: Props) {
         </div>
       )}
 
-      {/* ===== PRINT STYLES ===== */}
-      <style>{`
-        @media print {
-          body * { visibility: hidden !important; }
-          #print-orders, #print-orders * { visibility: visible !important; }
-          #print-orders { position: fixed; top: 0; left: 0; width: 100%; }
-        }
-      `}</style>
-
-      {/* Hidden printable area */}
-      <div id="print-orders" className="hidden print:block">
-        <div className="p-6">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold">Wredny Kubek — Zamówienia</h1>
-              <p className="text-sm text-gray-500">
-                Wydrukowano: {today} · Filtr: {getDateLabel(range)}
-                {range === "custom" && from && ` od ${from}`}
-                {range === "custom" && to && ` do ${to}`}
-              </p>
-            </div>
-            <p className="text-sm text-gray-500">Liczba: {filtered.length} zam.</p>
-          </div>
-
-          <table
-            style={{
-              width: "100%",
-              borderCollapse: "collapse",
-              fontSize: "11px",
-            }}
-          >
-            <thead>
-              <tr style={{ background: "#f3f4f6" }}>
-                <th style={th}>ID</th>
-                <th style={th}>Produkt</th>
-                <th style={th}>Klient</th>
-                <th style={th}>Adres</th>
-                <th style={th}>Tel.</th>
-                <th style={th}>Data</th>
-                <th style={th}>Status</th>
-                <th style={{ ...th, textAlign: "right" }}>Kwota</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((o, idx) => {
-                const ship = o.shipping_info ?? {};
-                return (
-                  <tr
-                    key={o.id}
-                    style={{ background: idx % 2 === 0 ? "#fff" : "#f9fafb" }}
-                  >
-                    <td style={td}>#{o.id.slice(0, 8).toUpperCase()}</td>
-                    <td style={td}>
-                      {o.label ?? o.product_id ?? "—"} ×{o.quantity ?? 1}
-                    </td>
-                    <td style={td}>{ship.fullName ?? "—"}</td>
-                    <td style={td}>
-                      {ship.address ? `${ship.address}, ${ship.zip} ${ship.city}` : "—"}
-                    </td>
-                    <td style={td}>{ship.phone ?? "—"}</td>
-                    <td style={td}>
-                      {new Date(o.created_at).toLocaleDateString("pl-PL")}
-                    </td>
-                    <td style={td}>{STATUS_LABELS[o.status] ?? o.status}</td>
-                    <td style={{ ...td, textAlign: "right", fontWeight: 600 }}>
-                      {formatPrice(o.amount_grosze ?? 0)}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-            <tfoot>
-              <tr style={{ background: "#f3f4f6", fontWeight: 700 }}>
-                <td colSpan={7} style={{ ...td, textAlign: "right" }}>
-                  Łączny przychód (opłacone):
-                </td>
-                <td style={{ ...td, textAlign: "right" }}>
-                  {formatPrice(totalRevenue ?? 0)}
-                </td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-      </div>
     </>
   );
 }
 
-const th: React.CSSProperties = {
-  padding: "6px 8px",
-  textAlign: "left",
-  fontWeight: 600,
-  borderBottom: "2px solid #e5e7eb",
-  fontSize: "10px",
-  textTransform: "uppercase",
-  letterSpacing: "0.05em",
-  color: "#6b7280",
-};
-
-const td: React.CSSProperties = {
-  padding: "5px 8px",
-  borderBottom: "1px solid #e5e7eb",
-  verticalAlign: "top",
-};
+function toPrintable(o: Order): PrintableOrder {
+  return {
+    id: o.id,
+    status: o.status,
+    created_at: o.created_at,
+    shipping_info: o.shipping_info,
+    items: [
+      {
+        label: o.label,
+        product_id: o.product_id,
+        quantity: o.quantity,
+        amount_grosze: o.amount_grosze,
+      },
+    ],
+  };
+}

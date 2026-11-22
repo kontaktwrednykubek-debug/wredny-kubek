@@ -10,6 +10,7 @@ import {
   OrderThumbnail,
 } from "./OrderShippingActions";
 import { OrdersExport } from "./OrdersExport";
+import { PrintOrderButton } from "./PrintOrderButton";
 import { DeleteOrderButton } from "./DeleteOrderButton";
 
 export const metadata = { title: "Zamówienia" };
@@ -252,6 +253,22 @@ export default async function AdminOrdersPage() {
                     shipping={(primary.shipping_info ?? null) as never}
                     status={primary.status}
                   />
+                  <div className="flex items-center gap-2">
+                  <PrintOrderButton
+                    order={{
+                      id: primary.id,
+                      status: primary.status,
+                      created_at: primary.created_at,
+                      shipping_info: (primary.shipping_info ?? null) as Record<string, unknown> | null,
+                      total_grosze: totals.total,
+                      items: group.map((o) => ({
+                        label: (o.label as string | null) ?? null,
+                        product_id: o.product_id ?? null,
+                        quantity: o.quantity ?? null,
+                        amount_grosze: o.amount_grosze ?? null,
+                      })),
+                    }}
+                  />
                   <DeleteOrderButton
                     orderId={primary.id}
                     orderIds={ids}
@@ -263,6 +280,7 @@ export default async function AdminOrdersPage() {
                           "Zamówienie")
                     }
                   />
+                  </div>
                 </div>
               </article>
             );
