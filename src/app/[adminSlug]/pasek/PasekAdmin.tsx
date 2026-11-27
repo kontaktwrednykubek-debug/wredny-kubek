@@ -320,6 +320,7 @@ function CampaignsEditor({
   const [loading, setLoading] = React.useState(true);
   const [selectedId, setSelectedId] = React.useState<string | "new" | null>(null);
   const [loadError, setLoadError] = React.useState<string | null>(null);
+  const [codeList, setCodeList] = React.useState<CodeOption[]>(codes);
 
   React.useEffect(() => {
     fetch("/api/admin/promo-campaigns")
@@ -389,7 +390,8 @@ function CampaignsEditor({
               key={selectedId}
               initial={selected ?? emptyDraft()}
               products={products}
-              codes={codes}
+              codes={codeList}
+              onCodeCreated={(c) => setCodeList((l) => [c, ...l.filter((x) => x.code !== c.code)])}
               onSaved={(c) => {
                 setCampaigns((list) => {
                   const i = list.findIndex((x) => x.id === c.id);
@@ -419,12 +421,14 @@ function CampaignForm({
   initial,
   products,
   codes,
+  onCodeCreated,
   onSaved,
   onDeleted,
 }: {
   initial: Draft | Campaign;
   products: ProductOption[];
   codes: CodeOption[];
+  onCodeCreated: (c: CodeOption) => void;
   onSaved: (c: Campaign) => void;
   onDeleted: (id: string) => void;
 }) {
@@ -560,10 +564,17 @@ function CampaignForm({
             return (
               <p className="mt-1 text-xs text-muted-foreground">
                 Kod % lub zł pokaże przekreśloną cenę i cenę po kodzie na stronie produktu.
-                Nowe kody dodasz w zakładce „Rabaty”.
               </p>
             );
           })()}
+          <NewCodeInline
+            endsAt={d.ends_at}
+            onCreated={(c) => {
+              onCodeCreated(c);
+              set("code", c.code);
+              setMsg({ ok: true, text: `Kod ${c.code} utworzony — kliknij „Zapisz promocję”.` });
+            }}
+          />
         </div>
       </div>
 
@@ -769,5 +780,116 @@ function Thumb({ src }: { src: string | null }) {
     <img src={src} alt="" className="h-9 w-9 shrink-0 rounded object-cover" />
   ) : (
     <span className="h-9 w-9 shrink-0 rounded bg-muted" />
+  );
+}
+
+/** Szybkie utworzenie kodu rabatowego (ten sam mechanizm co zakładka „Rabaty”). */
+function NewCodeInline({
+  endsAt,
+  onCreated,
+}: {
+  endsAt: string | null;
+  onCreated: (c: CodeOption) => void;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const [code, setCode] = React.useState("");
+  const [type, setType] = React.useState<"percent" | "fixed">("percent");
+  const [value, setValue] = React.useState("20");
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+      >
+        <Plus className="h-4 w-4" />
+        Utwórz nowy kod rabatowy
+      </button>
+    );
+  }
+
+  async function create() {
+    setError(null);
+    const c = code.trim().toUpperCase();
+    if (!/^[A-Z0-9_-]{3,40}$/.test(c)) {
+      setError("Kod: min. 3 znaki, tylko litery, cyfry, _ i - (bez spacji).");
+      return;
+    }
+    const num = parseFloat(value.replace(",", "."));
+    if (!Number.isFinite(num) || num <= 0 || (type === "percent" && num > 100)) {
+      setError(type === "percent" ? "Procent musi być od 1 do 100." : "Kwota musi być większa od 0.");
+      return;
+    }
+    const v = type === "percent" ? Math.round(num) : Math.round(num * 100);
+    setBusy(true);
+    const res = await fetch("/api/admin/discount-codes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        code: c,
+        type,
+        value: v,
+        active: true,
+        ...(endsAt && new Date(endsAt).getTime() > Date.now() ? { valid_until: endsAt } : {}),
+      }),
+    });
+    const j = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) {
+      const msg =
+        typeof j.error === "string" && j.error !== "bad_request"
+          ? j.error
+          : "Nie udało się utworzyć kodu — sprawdź dane.";
+      setError(/duplicate|already exists|unique/i.test(msg) ? "Taki kod już istnieje." : msg);
+      return;
+    }
+    onCreated({ code: c, type, value: v, active: true });
+    setOpen(false);
+    setCode("");
+  }
+
+  return (
+    <div className="mt-2 space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
+      <p className="text-sm font-medium">Nowy kod rabatowy</p>
+      <div className="flex flex-wrap gap-2">
+        <input
+          className={`${inputCls} w-36 font-mono uppercase`}
+          value={code}
+          placeholder="np. BF20"
+          maxLength={40}
+          onChange={(e) => setCode(e.target.value.toUpperCase().replace(/\s+/g, ""))}
+        />
+        <select
+          className={`${inputCls} w-28`}
+          value={type}
+          onChange={(e) => setType(e.target.value as "percent" | "fixed")}
+        >
+          <option value="percent">%</option>
+          <option value="fixed">zł</option>
+        </select>
+        <input
+          className={`${inputCls} w-24`}
+          value={value}
+          inputMode="decimal"
+          onChange={(e) => setValue(e.target.value)}
+        />
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Kod zadziała w koszyku{endsAt ? " do końca promocji" : ""}. Znajdziesz go też w zakładce „Rabaty”.
+      </p>
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      <div className="flex gap-2">
+        <Button type="button" size="sm" onClick={create} disabled={busy} className="gap-1">
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+          Utwórz kod
+        </Button>
+        <Button type="button" size="sm" variant="outline" onClick={() => setOpen(false)}>
+          Anuluj
+        </Button>
+      </div>
+    </div>
   );
 }
