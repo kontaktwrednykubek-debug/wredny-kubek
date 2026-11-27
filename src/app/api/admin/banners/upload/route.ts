@@ -46,7 +46,7 @@ export async function POST(req: Request) {
 
   const { error } = await supabase.storage
     .from("shop-products")
-    .upload(path, webpBuffer, { contentType: "image/webp", upsert: false });
+    .upload(path, webpBuffer, { contentType: "image/webp", cacheControl: "31536000", upsert: false });
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 

@@ -6,6 +6,7 @@ import { formatPrice } from "@/lib/utils";
 import { getProduct } from "@/config/products";
 import { backfillOrderPreviews } from "@/lib/orderPreviews";
 import { computeOrderTotals } from "@/lib/orderTotals";
+import { thumbUrl } from "@/lib/images";
 
 export const metadata = { title: "Szczegóły zamówienia" };
 
@@ -147,7 +148,7 @@ export default async function OrderDetailsPage({
                     {r.preview_url ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={r.preview_url}
+                        src={thumbUrl(r.preview_url)}
                         alt={prod?.name ?? r.product_id}
                         className="h-full w-full object-cover"
                       />

@@ -41,7 +41,7 @@ async function storeThumbnail(
     const supabase = createSupabaseServiceClient();
     const { error } = await supabase.storage
       .from("shop-products")
-      .upload(path, buffer, { contentType, upsert: true });
+      .upload(path, buffer, { contentType, cacheControl: "31536000", upsert: true });
     if (error) {
       console.error("[tiktoks] thumbnail upload failed:", error);
       return thumbnailUrl; // fallback do oryginalnego URL

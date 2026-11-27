@@ -6,6 +6,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { formatPrice } from "@/lib/utils";
 import { SaleBadge, salePercent } from "@/components/SaleBadge";
 import { getAdultCategorySlugs } from "@/lib/adult";
+import { thumbUrl } from "@/lib/images";
 
 export const metadata: Metadata = {
   title: "Wyprzedaż — kubki w obniżonych cenach",
@@ -97,7 +98,7 @@ export default async function SalePage() {
                     <div className="relative aspect-square bg-muted">
                       {cover ? (
                         <Image
-                          src={cover}
+                          src={thumbUrl(cover)}
                           alt={p.title as string}
                           fill
                           className="object-cover transition group-hover:scale-105"

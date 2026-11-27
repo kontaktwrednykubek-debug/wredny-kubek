@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ChevronRight, ImageOff, Trash2 } from "lucide-react";
 import { getProduct } from "@/config/products";
 import { formatPrice } from "@/lib/utils";
+import { thumbUrl } from "@/lib/images";
 
 const statusLabels: Record<string, string> = {
   PENDING: "Oczekujące",
@@ -129,7 +130,7 @@ export function OrdersClient({ orders }: { orders: GroupedOrder[] }) {
                     {item.preview_url ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={item.preview_url}
+                        src={thumbUrl(item.preview_url)}
                         alt={labelFor(item)}
                         className="h-full w-full object-cover"
                       />

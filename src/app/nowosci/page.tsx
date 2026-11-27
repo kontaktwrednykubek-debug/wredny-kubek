@@ -5,6 +5,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { formatPrice } from "@/lib/utils";
 import { getAdultCategorySlugs } from "@/lib/adult";
 import { AdultProductCard } from "../sklep/AdultProductCard";
+import { thumbUrl } from "@/lib/images";
 
 export const metadata: Metadata = {
   title: "Nowości",
@@ -55,7 +56,7 @@ export default async function NowosciPage() {
                 <div className="relative aspect-square w-full overflow-hidden bg-muted">
                   {cover ? (
                     <Image
-                      src={cover}
+                      src={thumbUrl(cover)}
                       alt={p.title}
                       fill
                       sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"

@@ -9,6 +9,7 @@ import { usePromoStore } from "@/features/promo/usePromoStore";
 import { formatPrice } from "@/lib/utils";
 import { FreeShippingProgress } from "@/features/cart/FreeShippingProgress";
 import * as React from "react";
+import { thumbUrl } from "@/lib/images";
 
 type MysteryMugConfig = {
   enabled: boolean;
@@ -229,7 +230,7 @@ export function CartClient() {
                 <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-muted">
                   {item.previewUrl ? (
                     <Image
-                      src={item.previewUrl}
+                      src={thumbUrl(item.previewUrl)}
                       alt={item.label}
                       fill
                       className={`object-cover ${isGratis ? "opacity-80" : ""}`}
@@ -353,7 +354,7 @@ export function CartClient() {
               />
               <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-muted">
                 {mysteryMug.image_url ? (
-                  <Image src={mysteryMug.image_url} alt={mysteryMug.label} fill className="object-cover" unoptimized />
+                  <Image src={thumbUrl(mysteryMug.image_url)} alt={mysteryMug.label} fill className="object-cover" unoptimized />
                 ) : (
                   <div className="grid h-full place-items-center text-2xl">🎁</div>
                 )}

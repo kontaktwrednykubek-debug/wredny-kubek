@@ -6,6 +6,7 @@ import Image from "next/image";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
 import { SaleBadge, salePercent } from "@/components/SaleBadge";
+import { thumbUrl } from "@/lib/images";
 
 export type CarouselProduct = {
   slug: string;
@@ -85,7 +86,7 @@ export function ProductCarousel({ products }: { products: CarouselProduct[] }) {
               <div className="relative aspect-square bg-muted">
                 {cover ? (
                   <Image
-                    src={cover}
+                    src={thumbUrl(cover)}
                     alt={p.title}
                     fill
                     sizes="(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 75vw"

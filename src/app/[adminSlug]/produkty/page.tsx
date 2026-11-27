@@ -4,6 +4,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/utils";
 import { ProductsAdminActions, ReindexButton } from "./ProductsAdminActions";
+import { thumbUrl } from "@/lib/images";
 
 export const metadata = { title: "Produkty" };
 
@@ -65,7 +66,7 @@ export default async function AdminProductsPage({
                     {cover ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={cover}
+                        src={thumbUrl(cover)}
                         alt={p.title}
                         className="h-full w-full object-cover"
                       />

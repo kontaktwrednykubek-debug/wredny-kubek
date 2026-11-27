@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ShoppingCart } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
+import { thumbUrl } from "@/lib/images";
 
 type Product = {
   id: string;
@@ -44,7 +45,7 @@ export function RelatedProducts({ slug }: { slug: string }) {
               <div className="relative aspect-square bg-muted overflow-hidden">
                 {img ? (
                   <Image
-                    src={img}
+                    src={thumbUrl(img)}
                     alt={p.title}
                     fill
                     className="object-cover transition-transform duration-300 group-hover:scale-105"

@@ -11,6 +11,7 @@ import { WishlistButton } from "@/components/WishlistButton";
 import { SaleBadge, salePercent } from "@/components/SaleBadge";
 import { AgeGate } from "./AgeGate";
 import { AdultProductCard } from "./AdultProductCard";
+import { thumbUrl } from "@/lib/images";
 
 /**
  * Etykieta ceny na kafelku: zakres od najtańszego do najdroższego wariantu
@@ -278,7 +279,7 @@ export async function ShopView({
                         <div className="relative aspect-square bg-muted group/card">
                           {cover ? (
                             <Image
-                              src={cover}
+                              src={thumbUrl(cover)}
                               alt={p.title as string}
                               fill
                               className="object-cover transition group-hover:scale-105"

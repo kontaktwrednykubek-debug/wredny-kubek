@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { X, ShoppingCart } from "lucide-react";
 import { useAssistantStore } from "@/features/assistant/useAssistantStore";
+import { thumbUrl } from "@/lib/images";
 
 interface Product {
   id: string;
@@ -326,7 +327,7 @@ export function WrednyAssistant() {
                           <div className="relative h-44 w-full bg-muted overflow-hidden">
                             {imgSrc ? (
                               <Image
-                                src={imgSrc}
+                                src={thumbUrl(imgSrc)}
                                 alt={p.title}
                                 fill
                                 className="object-cover"

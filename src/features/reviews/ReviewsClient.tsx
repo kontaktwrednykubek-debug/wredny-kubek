@@ -144,7 +144,7 @@ function AddReviewForm({
         const path = `${user!.id}/${Date.now()}.${ext}`;
         const { error: uploadError } = await supabase.storage
           .from("review-images")
-          .upload(path, imageFile, { upsert: true });
+          .upload(path, imageFile, { cacheControl: "31536000", upsert: true });
 
         if (uploadError) throw new Error("Błąd przesyłania zdjęcia: " + uploadError.message);
 

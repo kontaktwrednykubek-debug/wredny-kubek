@@ -5,6 +5,7 @@ import { Star, ArrowLeft } from "lucide-react";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { formatPrice } from "@/lib/utils";
 import { WishlistButton } from "@/components/WishlistButton";
+import { thumbUrl } from "@/lib/images";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Ulubione" };
@@ -68,7 +69,7 @@ export default async function WishlistPage() {
                 <div className="relative aspect-square bg-muted">
                   {cover ? (
                     <Image
-                      src={cover}
+                      src={thumbUrl(cover)}
                       alt={p.title as string}
                       fill
                       className="object-cover transition group-hover:scale-105"

@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { thumbUrl } from "@/lib/images";
 
 export type CategoryCard = {
   slug: string;
@@ -54,7 +55,7 @@ export function CategoryCarousel({ categories }: { categories: CategoryCard[] })
           >
             {c.imageUrl ? (
               <Image
-                src={c.imageUrl}
+                src={thumbUrl(c.imageUrl)}
                 alt={c.name}
                 fill
                 className="object-cover transition duration-500 group-hover:scale-110"

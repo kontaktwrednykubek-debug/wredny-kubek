@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import sharp from "sharp";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { STORAGE_CACHE_SECONDS, THUMB_QUALITY, THUMB_WIDTH, thumbPath } from "@/lib/images";
 
 export const runtime = "nodejs";
 
@@ -74,10 +75,32 @@ export async function POST(req: Request) {
     .from("shop-products")
     .upload(path, webpBuffer, {
       contentType: "image/webp",
+      cacheControl: STORAGE_CACHE_SECONDS,
       upsert: false,
     });
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  // Miniatura do list/siatek (mniejszy transfer). Błąd miniatury blokuje upload,
+  // bo listy zakładają, że miniatura istnieje.
+  try {
+    const thumb = await sharp(webpBuffer)
+      .resize({ width: THUMB_WIDTH, withoutEnlargement: true })
+      .webp({ quality: THUMB_QUALITY, effort: 4 })
+      .toBuffer();
+    const { error: thumbError } = await supabase.storage
+      .from("shop-products")
+      .upload(thumbPath(path), thumb, {
+        contentType: "image/webp",
+        cacheControl: STORAGE_CACHE_SECONDS,
+        upsert: true,
+      });
+    if (thumbError) throw thumbError;
+  } catch (err) {
+    console.error("[upload] thumbnail failed:", err);
+    await supabase.storage.from("shop-products").remove([path]);
+    return NextResponse.json({ error: "thumbnail_failed" }, { status: 500 });
   }
 
   const { data } = supabase.storage.from("shop-products").getPublicUrl(path);

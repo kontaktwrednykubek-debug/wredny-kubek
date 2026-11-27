@@ -5,6 +5,7 @@ import Image from "next/image";
 import { X, Send, Loader2, Lock, MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { formatPrice } from "@/lib/utils";
+import { thumbUrl } from "@/lib/images";
 
 type Product = { slug: string; title: string; description: string; price_grosze: number; image: string | null };
 type Message = { role: "user" | "assistant"; content: string; products?: Product[] };
@@ -18,7 +19,7 @@ function ProductCard({ p }: { p: Product }) {
     >
       <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-muted">
         {p.image ? (
-          <Image src={p.image} alt={p.title} fill sizes="56px" className="object-cover" />
+          <Image src={thumbUrl(p.image)} alt={p.title} fill sizes="56px" className="object-cover" />
         ) : (
           <div className="flex h-full items-center justify-center text-2xl">☕</div>
         )}

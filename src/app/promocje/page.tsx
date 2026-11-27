@@ -6,6 +6,7 @@ import { formatPrice } from "@/lib/utils";
 import { getLiveCampaigns } from "@/lib/promo";
 import { Countdown } from "@/components/promo/Countdown";
 import { CopyCode } from "@/components/promo/CopyCode";
+import { thumbUrl } from "@/lib/images";
 
 export const metadata: Metadata = {
   title: "Promocje i kody rabatowe",
@@ -150,7 +151,7 @@ export default async function PromotionsPage() {
                             <div className="relative aspect-square bg-muted">
                               {cover && (
                                 <Image
-                                  src={cover}
+                                  src={thumbUrl(cover)}
                                   alt={p.title}
                                   fill
                                   className="object-cover transition group-hover:scale-105"

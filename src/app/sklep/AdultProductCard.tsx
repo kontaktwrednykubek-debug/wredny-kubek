@@ -4,6 +4,7 @@ import * as React from "react";
 import Image from "next/image";
 import { Lock } from "lucide-react";
 import { AgeGateModal, AGE_EVENT, confirmAge, isAgeConfirmed } from "./AgeGateModal";
+import { thumbUrl } from "@/lib/images";
 
 /**
  * Owija kartę produktu dla dorosłych. Dopóki w tej sesji nie potwierdzono 18+,
@@ -40,7 +41,7 @@ export function AdultProductCard({
         <div className="relative aspect-square overflow-hidden bg-muted">
           {cover ? (
             <Image
-              src={cover}
+              src={thumbUrl(cover)}
               alt=""
               fill
               unoptimized
