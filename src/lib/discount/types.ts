@@ -69,4 +69,9 @@ export interface DiscountValidationResult {
   };
   /** Ile faktycznie zostanie odjęte (w groszach). */
   discountGrosze: number;
+  /**
+   * productId pozycji, od których liczony jest rabat (kod z promocji na wybrane
+   * produkty). null/brak = rabat od całego koszyka.
+   */
+  eligibleProductIds?: string[] | null;
 }

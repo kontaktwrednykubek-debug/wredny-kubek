@@ -93,6 +93,8 @@ export function CheckoutClient({
     value: number | null;
     grosze: number;
     giftDescription: string | null;
+    /** null = rabat od całego koszyka */
+    eligibleProductIds: string[] | null;
   } | null>(null);
   const [discountError, setDiscountError] = React.useState<string | null>(null);
   const [discountChecking, setDiscountChecking] = React.useState(false);
@@ -223,6 +225,7 @@ export function CheckoutClient({
         value: j.code.value,
         grosze: j.discountGrosze,
         giftDescription: j.code.gift_description ?? null,
+        eligibleProductIds: Array.isArray(j.eligibleProductIds) ? j.eligibleProductIds : null,
       });
     } catch {
       if (showError) setDiscountError("B\u0142\u0105d po\u0142\u0105czenia. Spr\u00f3buj ponownie.");
@@ -235,6 +238,14 @@ export function CheckoutClient({
     const code = discountInput.trim().toUpperCase();
     if (!code) return;
     await revalidateDiscount(code, true);
+  }
+
+  /** Czy rabat z kodu obejmuje tę pozycję (tylko kody % / zł z obniżką). */
+  function isItemDiscounted(productId: unknown): boolean {
+    if (!discount || discountGrosze <= 0) return false;
+    if (discount.type !== "percent" && discount.type !== "fixed") return false;
+    if (!discount.eligibleProductIds) return false; // cały koszyk — bez oznaczania
+    return typeof productId === "string" && discount.eligibleProductIds.includes(productId);
   }
 
   function removeDiscount() {
@@ -912,16 +923,41 @@ export function CheckoutClient({
             Podsumowanie
           </h2>
           <ul className="space-y-1 text-sm">
-            {items.map((i) => (
-              <li key={i.id} className="flex justify-between gap-2">
-                <span className="truncate">
-                  {i.label} ×{i.quantity}
-                </span>
-                <span className="shrink-0">
-                  {formatPrice(i.unitPriceGr * i.quantity)}
-                </span>
-              </li>
-            ))}
+            {items.map((i) => {
+              const lineGr = i.unitPriceGr * i.quantity;
+              const discounted = isItemDiscounted(i.productId);
+              const pctPrice =
+                discounted && discount?.type === "percent" && discount.value
+                  ? Math.round((lineGr * (100 - discount.value)) / 100)
+                  : null;
+              return (
+                <li key={i.id} className="flex justify-between gap-2">
+                  <span className="min-w-0">
+                    <span className="block truncate">
+                      {i.label} ×{i.quantity}
+                    </span>
+                    {discounted && (
+                      <span className="text-xs font-medium text-emerald-600">
+                        ✓ rabat {discount!.code}
+                        {discount!.type === "percent" && discount!.value
+                          ? ` −${discount!.value}%`
+                          : ""}
+                      </span>
+                    )}
+                  </span>
+                  {pctPrice != null ? (
+                    <span className="flex shrink-0 flex-col items-end">
+                      <span className="text-xs text-muted-foreground line-through">
+                        {formatPrice(lineGr)}
+                      </span>
+                      <span className="font-semibold text-emerald-600">{formatPrice(pctPrice)}</span>
+                    </span>
+                  ) : (
+                    <span className="shrink-0">{formatPrice(lineGr)}</span>
+                  )}
+                </li>
+              );
+            })}
           </ul>
           <div className="flex justify-between border-t border-border pt-3 text-sm">
             <span className="text-muted-foreground">Produkty</span>
@@ -957,6 +993,11 @@ export function CheckoutClient({
                 {discount.type === "second_percent" || discount.type === "second_fixed"
                   ? `Rabat na 1 szt. (${discount.code})`
                   : `Rabat (${discount.code})`}
+                {discount.eligibleProductIds && (
+                  <span className="block text-xs text-muted-foreground">
+                    tylko na produkty z promocji (oznaczone ✓)
+                  </span>
+                )}
               </span>
               <span className="font-semibold">− {formatPrice(discountGrosze)}</span>
             </div>

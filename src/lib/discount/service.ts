@@ -157,6 +157,15 @@ export async function validateDiscountCode(params: {
       is_scratch: Boolean(dc.scratch_batch_id),
     },
     discountGrosze,
+    eligibleProductIds: eligibleSlugs
+      ? Array.from(
+          new Set(
+            (itemsForDiscount ?? [])
+              .map((it) => it.productId)
+              .filter((x): x is string => Boolean(x)),
+          ),
+        )
+      : null,
   };
 }
 
