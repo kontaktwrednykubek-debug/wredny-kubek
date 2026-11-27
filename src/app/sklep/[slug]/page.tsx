@@ -15,8 +15,10 @@ import { RelatedProducts } from "./RelatedProducts";
 import { WrednyChatButton } from "./WrednyChatButton";
 import { AgeGate } from "../AgeGate";
 import { ReviewsLink } from "@/features/reviews/ReviewsLink";
-import { getCampaignsForProduct } from "@/lib/promo";
+import { getCampaignsForProduct, getPromoCodePrice } from "@/lib/promo";
+import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { ProductPromoBox } from "@/components/promo/ProductPromoBox";
+import { PromoPrice } from "@/components/promo/PromoPrice";
 
 export async function generateMetadata({
   params,
@@ -134,7 +136,15 @@ export default async function ProductDetailsPage({
   const isAdultProduct = prodCats.some((c) => adultSlugs.has(c));
 
   // Promocje z zegarem obejmujące ten produkt (wygasłe są pomijane).
-  const promoCampaigns = await getCampaignsForProduct(supabase, product.slug);
+  const productCampaigns = await getCampaignsForProduct(supabase, product.slug);
+  const promoCampaigns = productCampaigns.filter((c) => c.show_countdown && c.ends_at);
+  // Cena z kodem promocji (przekreślona cena + cena po kodzie).
+  let promoCode = null as Awaited<ReturnType<typeof getPromoCodePrice>>;
+  try {
+    promoCode = await getPromoCodePrice(createSupabaseServiceClient(), productCampaigns);
+  } catch {
+    promoCode = null;
+  }
 
   const images = (product.images as string[]) ?? [];
   const specs = (product.specs as Record<string, string>) ?? {};
@@ -198,7 +208,17 @@ export default async function ProductDetailsPage({
 
           {/* Cena — tylko dla merch (personalizacja). Dla produktów z wariantami
               cenę pokazuje BuyNowSection (zmienia się z wybranym kolorem). */}
-          {product.category === "merch" &&
+          {product.category === "merch" && promoCode ? (
+            <PromoPrice
+              regularGr={
+                product.sale_price_grosze != null &&
+                product.sale_price_grosze < product.price_grosze
+                  ? product.sale_price_grosze
+                  : product.price_grosze
+              }
+              promo={promoCode}
+            />
+          ) : product.category === "merch" &&
             (product.sale_price_grosze != null &&
             product.sale_price_grosze < product.price_grosze ? (
               <p className="flex items-baseline gap-2">
@@ -254,6 +274,7 @@ export default async function ProductDetailsPage({
                 showVariantStock={showVariantStock}
                 variantStockMap={variantStockMap}
                 baseStock={baseStock}
+                promoCode={promoCode}
               />
             </React.Suspense>
           )}

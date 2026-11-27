@@ -62,14 +62,12 @@ export async function getLiveCampaigns(supabase: SupabaseClient): Promise<PromoC
   return (data as PromoCampaign[]).filter((c) => isCampaignLive(c));
 }
 
-/** Trwające promocje z zegarem, które obejmują dany produkt. */
+/** Trwające promocje, które obejmują dany produkt. */
 export async function getCampaignsForProduct(
   supabase: SupabaseClient,
   slug: string,
 ): Promise<PromoCampaign[]> {
-  const live = (await getLiveCampaigns(supabase)).filter(
-    (c) => c.show_countdown && c.ends_at,
-  );
+  const live = await getLiveCampaigns(supabase);
   if (!live.length) return [];
   const selected = live.filter((c) => !c.all_products).map((c) => c.id);
   let linked = new Set<string>();
@@ -82,4 +80,52 @@ export async function getCampaignsForProduct(
     linked = new Set((data ?? []).map((r) => r.campaign_id as string));
   }
   return live.filter((c) => c.all_products || linked.has(c.id));
+}
+
+/** Rabat z kodu promocji, który da się pokazać jako cenę (procent lub kwota). */
+export type PromoCodePrice = {
+  code: string;
+  type: "percent" | "fixed";
+  /** percent: 1–100, fixed: grosze */
+  value: number;
+  /** Koniec promocji — po nim cena wraca do normalnej. */
+  endsAt: string | null;
+};
+
+/**
+ * Szuka w Rabatach aktywnego, ważnego kodu promocji (pierwszej z kodem).
+ * Wymaga klienta z dostępem do discount_codes (service role).
+ */
+export async function getPromoCodePrice(
+  service: SupabaseClient,
+  campaigns: PromoCampaign[],
+): Promise<PromoCodePrice | null> {
+  const withCode = campaigns.filter((c) => c.code?.trim());
+  const codes = withCode.map((c) => c.code!.trim().toUpperCase());
+  if (!codes.length) return null;
+  const { data } = await service
+    .from("discount_codes")
+    .select("code, type, value, active, valid_from, valid_until, max_uses, times_used")
+    .in("code", codes);
+  const now = Date.now();
+  for (const code of codes) {
+    const dc = (data ?? []).find((r) => r.code === code);
+    if (!dc || !dc.active || !dc.value) continue;
+    if (dc.type !== "percent" && dc.type !== "fixed") continue;
+    if (dc.valid_from && new Date(dc.valid_from).getTime() > now) continue;
+    if (dc.valid_until && new Date(dc.valid_until).getTime() <= now) continue;
+    if (dc.max_uses != null && dc.times_used >= dc.max_uses) continue;
+    const camp = withCode.find((c) => c.code!.trim().toUpperCase() === code);
+    return { code, type: dc.type, value: dc.value, endsAt: camp?.ends_at ?? null };
+  }
+  return null;
+}
+
+/** Cena po kodzie (nie mniej niż 0). */
+export function applyPromoCode(priceGr: number, promo: PromoCodePrice): number {
+  if (promo.type === "percent") {
+    const pct = Math.max(1, Math.min(100, promo.value));
+    return Math.max(0, Math.round((priceGr * (100 - pct)) / 100));
+  }
+  return Math.max(0, priceGr - promo.value);
 }

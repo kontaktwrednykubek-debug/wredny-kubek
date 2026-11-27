@@ -1,5 +1,5 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { PasekAdmin, type ProductOption } from "./PasekAdmin";
+import { PasekAdmin, type CodeOption, type ProductOption } from "./PasekAdmin";
 
 export const metadata = { title: "Pasek / Promocje" };
 export const dynamic = "force-dynamic";
@@ -18,5 +18,19 @@ export default async function PasekPage() {
     price_grosze: (p.price_grosze as number) ?? 0,
   }));
 
-  return <PasekAdmin products={products} />;
+  const { data: codeRows } = await supabase
+    .from("discount_codes")
+    .select("code, type, value, active, valid_until")
+    .is("scratch_batch_id", null)
+    .order("created_at", { ascending: false });
+  const codes: CodeOption[] = (codeRows ?? []).map((c) => ({
+    code: c.code as string,
+    type: c.type as string,
+    value: (c.value as number | null) ?? null,
+    active:
+      Boolean(c.active) &&
+      (!c.valid_until || new Date(c.valid_until as string).getTime() > Date.now()),
+  }));
+
+  return <PasekAdmin products={products} codes={codes} />;
 }

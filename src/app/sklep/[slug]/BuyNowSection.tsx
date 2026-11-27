@@ -10,6 +10,8 @@ import { FreeShippingProgress } from "@/features/cart/FreeShippingProgress";
 import { formatPrice } from "@/lib/utils";
 import { SaleBadge, salePercent } from "@/components/SaleBadge";
 import { DESIGN_VERSION_EVENT, type DesignVersionEventDetail } from "./ProductGalleryClient";
+import type { PromoCodePrice } from "@/lib/promo";
+import { PromoPrice } from "@/components/promo/PromoPrice";
 
 type Variant = {
   id: string;
@@ -56,6 +58,7 @@ export function BuyNowSection({
   capacities = [],
   designs = [],
   baseStock = null,
+  promoCode = null,
 }: {
   slug: string;
   title: string;
@@ -66,6 +69,7 @@ export function BuyNowSection({
   capacities?: string[];
   designs?: DesignVersion[];
   baseStock?: number | null;
+  promoCode?: PromoCodePrice | null;
 }) {
   const router = useRouter();
   const add = useCart((state) => state.add);
@@ -443,7 +447,9 @@ export function BuyNowSection({
 
       {/* Cena (aktualizuje się przy wyborze koloru) */}
       <div className="flex items-center gap-3">
-        {salePct != null ? (
+        {promoCode ? (
+          <PromoPrice regularGr={effectivePriceGr} promo={promoCode} />
+        ) : salePct != null ? (
           <>
             <span className="flex items-baseline gap-2">
               <span className="text-lg text-muted-foreground line-through">

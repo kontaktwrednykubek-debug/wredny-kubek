@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
+import { usePathname } from "next/navigation";
 import type { PromoBar as PromoBarData } from "@/lib/promo";
 import { Countdown } from "./Countdown";
 
@@ -11,12 +12,18 @@ export function PromoBar() {
   const [bar, setBar] = React.useState<PromoBarData | null>(null);
   const [hidden, setHidden] = React.useState(false);
 
+  const pathname = usePathname();
+
+  // Pobieramy przy każdej zmianie strony, żeby zmiany z panelu były widoczne od razu.
   React.useEffect(() => {
     fetch("/api/promo-bar", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((j) => setBar(j?.bar ?? null))
+      .then((j) => {
+        setBar(j?.bar ?? null);
+        setHidden(false);
+      })
       .catch(() => {});
-  }, []);
+  }, [pathname]);
 
   if (!bar || hidden) return null;
 
@@ -35,7 +42,7 @@ export function PromoBar() {
   );
 
   const cls =
-    "flex w-full items-center justify-center gap-x-3 gap-y-1 px-4 py-2.5 text-center text-xs font-semibold leading-snug sm:text-sm";
+    "sticky top-20 z-30 flex w-full items-center justify-center gap-x-3 gap-y-1 px-4 py-2.5 text-center text-xs font-semibold leading-snug sm:text-sm";
   const style = { background: bar.bg_color, color: bar.text_color };
 
   return bar.link ? (

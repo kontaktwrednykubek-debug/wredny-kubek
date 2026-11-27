@@ -14,6 +14,25 @@ export type ProductOption = {
   price_grosze: number;
 };
 
+export type CodeOption = {
+  code: string;
+  type: string;
+  value: number | null;
+  active: boolean;
+};
+
+function codeLabel(c: CodeOption): string {
+  const v =
+    c.type === "percent"
+      ? `-${c.value}%`
+      : c.type === "fixed"
+        ? `-${formatPrice(c.value ?? 0)}`
+        : c.type === "free_shipping"
+          ? "darmowa dostawa"
+          : c.type;
+  return `${c.code} (${v})${c.active ? "" : " — nieaktywny"}`;
+}
+
 type Campaign = PromoCampaign & { product_slugs: string[] };
 type Draft = Omit<Campaign, "id" | "created_at"> & { id: string | null };
 
@@ -81,7 +100,13 @@ function Switch({
 const inputCls =
   "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
 
-export function PasekAdmin({ products }: { products: ProductOption[] }) {
+export function PasekAdmin({
+  products,
+  codes,
+}: {
+  products: ProductOption[];
+  codes: CodeOption[];
+}) {
   return (
     <div className="space-y-8">
       <div>
@@ -92,7 +117,7 @@ export function PasekAdmin({ products }: { products: ProductOption[] }) {
         </p>
       </div>
       <BarEditor />
-      <CampaignsEditor products={products} />
+      <CampaignsEditor products={products} codes={codes} />
     </div>
   );
 }
@@ -284,7 +309,13 @@ function BarEditor() {
 
 /* ============================ PROMOCJE ============================ */
 
-function CampaignsEditor({ products }: { products: ProductOption[] }) {
+function CampaignsEditor({
+  products,
+  codes,
+}: {
+  products: ProductOption[];
+  codes: CodeOption[];
+}) {
   const [campaigns, setCampaigns] = React.useState<Campaign[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [selectedId, setSelectedId] = React.useState<string | "new" | null>(null);
@@ -358,6 +389,7 @@ function CampaignsEditor({ products }: { products: ProductOption[] }) {
               key={selectedId}
               initial={selected ?? emptyDraft()}
               products={products}
+              codes={codes}
               onSaved={(c) => {
                 setCampaigns((list) => {
                   const i = list.findIndex((x) => x.id === c.id);
@@ -386,11 +418,13 @@ function CampaignsEditor({ products }: { products: ProductOption[] }) {
 function CampaignForm({
   initial,
   products,
+  codes,
   onSaved,
   onDeleted,
 }: {
   initial: Draft | Campaign;
   products: ProductOption[];
+  codes: CodeOption[];
   onSaved: (c: Campaign) => void;
   onDeleted: (id: string) => void;
 }) {
@@ -494,16 +528,42 @@ function CampaignForm({
         </div>
         <div>
           <label className="mb-1 block text-sm font-medium">Kod rabatowy (opcjonalnie)</label>
-          <input
-            className={`${inputCls} font-mono uppercase`}
+          <select
+            className={inputCls}
             value={d.code ?? ""}
-            maxLength={60}
-            placeholder="np. BF20"
-            onChange={(e) => set("code", e.target.value.toUpperCase())}
-          />
-          <p className="mt-1 text-xs text-muted-foreground">
-            Kod musi istnieć w zakładce „Rabaty”, żeby działał w koszyku.
-          </p>
+            onChange={(e) => set("code", e.target.value)}
+          >
+            <option value="">— bez kodu —</option>
+            {d.code && !codes.some((c) => c.code === d.code) && (
+              <option value={d.code}>{d.code} (nie istnieje w Rabatach!)</option>
+            )}
+            {codes.map((c) => (
+              <option key={c.code} value={c.code}>
+                {codeLabel(c)}
+              </option>
+            ))}
+          </select>
+          {(() => {
+            const sel = codes.find((c) => c.code === d.code);
+            if (d.code && !sel)
+              return (
+                <p className="mt-1 text-xs text-red-600">
+                  Tego kodu nie ma w zakładce „Rabaty” — nie zadziała i cena nie będzie obniżona.
+                </p>
+              );
+            if (sel && !sel.active)
+              return (
+                <p className="mt-1 text-xs text-amber-600">
+                  Kod jest nieaktywny lub wygasł — włącz go w zakładce „Rabaty”.
+                </p>
+              );
+            return (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Kod % lub zł pokaże przekreśloną cenę i cenę po kodzie na stronie produktu.
+                Nowe kody dodasz w zakładce „Rabaty”.
+              </p>
+            );
+          })()}
         </div>
       </div>
 

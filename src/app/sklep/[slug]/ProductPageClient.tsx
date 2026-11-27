@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { BuyNowSection } from "./BuyNowSection";
+import type { PromoCodePrice } from "@/lib/promo";
 
 type Variants = {
   colors?: { name: string; hex: string }[];
@@ -22,6 +23,7 @@ export function ProductPageClient({
   showVariantStock,
   variantStockMap: initialStockMap,
   baseStock,
+  promoCode = null,
 }: {
   slug: string;
   title: string;
@@ -32,6 +34,7 @@ export function ProductPageClient({
   showVariantStock: boolean;
   variantStockMap: Record<string, number>;
   baseStock?: number | null;
+  promoCode?: PromoCodePrice | null;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -97,6 +100,7 @@ export function ProductPageClient({
       capacities={variants.capacities ?? []}
       designs={variants.designs ?? []}
       baseStock={baseStock}
+      promoCode={promoCode}
     />
   );
 }
