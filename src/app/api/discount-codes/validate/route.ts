@@ -15,6 +15,7 @@ const bodySchema = z.object({
       z.object({
         unitPriceGr: z.number().int().nonnegative(),
         quantity: z.number().int().min(1).max(999),
+        productId: z.string().max(200).nullable().optional(),
       }),
     )
     .max(50)

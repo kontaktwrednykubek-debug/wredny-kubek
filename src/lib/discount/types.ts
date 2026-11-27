@@ -13,6 +13,8 @@ export type DiscountType =
 export interface DiscountCartItem {
   unitPriceGr: number;
   quantity: number;
+  /** np. "shop:kubek-grinch" — potrzebne, gdy kod działa tylko na produkty promocji. */
+  productId?: string | null;
 }
 
 export interface ScratchBatch {

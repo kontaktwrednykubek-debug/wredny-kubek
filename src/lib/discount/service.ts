@@ -114,10 +114,35 @@ export async function validateDiscountCode(params: {
     };
   }
 
+  // Kod przypięty do promocji z wybranymi produktami działa tylko na te produkty.
+  const eligibleSlugs = await promoRestrictedSlugs(params.supabase, dc.code);
+  let itemsForDiscount = params.items;
+  let totalForDiscount = params.itemsTotalGrosze;
+  if (eligibleSlugs) {
+    itemsForDiscount = (params.items ?? []).filter((it) =>
+      eligibleSlugs.has(slugFromProductId(it.productId)),
+    );
+    totalForDiscount = itemsForDiscount.reduce((s, it) => s + it.unitPriceGr * it.quantity, 0);
+    if (totalForDiscount <= 0) {
+      return {
+        valid: false,
+        error: "Ten kod działa tylko na produkty objęte promocją — dodaj je do koszyka.",
+        discountGrosze: 0,
+      };
+    }
+    if (isSecondItemType(dc.type) && paidUnitPrices(itemsForDiscount).length < 2) {
+      return {
+        valid: false,
+        error: "Aby wykorzystać ten kod, w koszyku muszą być minimum 2 kubki z promocji.",
+        discountGrosze: 0,
+      };
+    }
+  }
+
   const discountGrosze = calculateDiscountGrosze(dc.type, dc.value, {
-    itemsTotal: params.itemsTotalGrosze,
+    itemsTotal: totalForDiscount,
     shipping: params.shippingGrosze,
-    items: params.items,
+    items: itemsForDiscount,
   });
 
   return {
@@ -279,4 +304,35 @@ export async function deleteStripeCoupon(params: {
   } catch (err) {
     console.warn("[discount] deleteStripeCoupon failed (non-fatal):", err);
   }
+}
+
+/** "shop:kubek-x" → "kubek-x"; inne identyfikatory zostają bez zmian. */
+function slugFromProductId(productId: string | null | undefined): string {
+  if (!productId) return "";
+  return productId.startsWith("shop:") ? productId.slice(5) : productId;
+}
+
+/**
+ * Jeśli kod jest przypięty do promocji (promo_campaigns.code) i ŻADNA z nich nie
+ * obejmuje całego sklepu — zwraca zbiór slugów produktów, na które kod działa.
+ * null = brak ograniczenia (kod na cały koszyk).
+ */
+async function promoRestrictedSlugs(
+  supabase: SupabaseClient,
+  code: string,
+): Promise<Set<string> | null> {
+  const { data: campaigns, error } = await supabase
+    .from("promo_campaigns")
+    .select("id, all_products")
+    .eq("code", code.toUpperCase());
+  if (error || !campaigns || campaigns.length === 0) return null;
+  if (campaigns.some((c) => c.all_products)) return null;
+  const { data: links } = await supabase
+    .from("promo_campaign_products")
+    .select("product_slug")
+    .in(
+      "campaign_id",
+      campaigns.map((c) => c.id),
+    );
+  return new Set((links ?? []).map((l) => l.product_slug as string));
 }

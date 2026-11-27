@@ -199,7 +199,11 @@ export function CheckoutClient({
           code,
           itemsTotalGrosze: itemsTotal,
           shippingGrosze: shippingPrice,
-          items: items.map((i) => ({ unitPriceGr: i.unitPriceGr, quantity: i.quantity })),
+          items: items.map((i) => ({
+            unitPriceGr: i.unitPriceGr,
+            quantity: i.quantity,
+            productId: typeof i.productId === "string" ? i.productId : null,
+          })),
           email: form.email || undefined,
         }),
       });
