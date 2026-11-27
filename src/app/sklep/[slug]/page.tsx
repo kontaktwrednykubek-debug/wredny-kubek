@@ -15,6 +15,8 @@ import { RelatedProducts } from "./RelatedProducts";
 import { WrednyChatButton } from "./WrednyChatButton";
 import { AgeGate } from "../AgeGate";
 import { ReviewsLink } from "@/features/reviews/ReviewsLink";
+import { getCampaignsForProduct } from "@/lib/promo";
+import { ProductPromoBox } from "@/components/promo/ProductPromoBox";
 
 export async function generateMetadata({
   params,
@@ -131,6 +133,9 @@ export default async function ProductDetailsPage({
   );
   const isAdultProduct = prodCats.some((c) => adultSlugs.has(c));
 
+  // Promocje z zegarem obejmujące ten produkt (wygasłe są pomijane).
+  const promoCampaigns = await getCampaignsForProduct(supabase, product.slug);
+
   const images = (product.images as string[]) ?? [];
   const specs = (product.specs as Record<string, string>) ?? {};
   // Tabelka „Dane techniczne" pokazuje tylko własne parametry z wartością.
@@ -179,6 +184,17 @@ export default async function ProductDetailsPage({
           {product.show_view_counter && (
             <ViewCounter productId={product.id} />
           )}
+
+          {/* Promocja z zegarem (np. Black Friday) */}
+          {promoCampaigns.map((c) => (
+            <ProductPromoBox
+              key={c.id}
+              title={c.title}
+              endsAt={c.ends_at!}
+              code={c.code}
+              description={c.description}
+            />
+          ))}
 
           {/* Cena — tylko dla merch (personalizacja). Dla produktów z wariantami
               cenę pokazuje BuyNowSection (zmienia się z wybranym kolorem). */}

@@ -11,6 +11,7 @@ import { BottomNav } from "@/components/layout/BottomNav";
 import { FABWidget } from "@/components/layout/FABWidget";
 import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
 import { WrednyAssistant } from "@/components/WrednyAssistant";
+import { PromoBar } from "@/components/promo/PromoBar";
 
 const inter = Inter({subsets:['latin'],variable:'--font-sans'});
 
@@ -94,7 +95,10 @@ export default function RootLayout({
           <PromoProvider>
           <div className="flex flex-col min-h-screen overflow-x-clip">
             <Navbar />
-            <main className="flex-1 w-full max-w-full pt-20 pb-20 md:pb-0">{children}</main>
+            <main className="flex-1 w-full max-w-full pt-20 pb-20 md:pb-0">
+              <PromoBar />
+              {children}
+            </main>
             <div className="pb-20 md:pb-0"><Footer /></div>
           </div>
           <BottomNav />
