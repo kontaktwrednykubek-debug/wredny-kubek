@@ -872,8 +872,8 @@ export function ProductForm({
           <p className="text-xs text-muted-foreground">
             Zaznacz kolory dostępne dla tego produktu. Zarządzaj kolorami w zakładce{" "}
             <strong>Warianty</strong>. Na stronie klient wybierze jeden kolor. Kolory
-            z 0 szt. też możesz dodać — klient zobaczy je jako „brak na stanie", a gdy
-            uzupełnisz stan, staną się aktywne automatycznie.
+            z 0 szt. też możesz dodać — na sklepie będą ukryte, a gdy uzupełnisz
+            stan w zakładce Warianty, pojawią się automatycznie.
           </p>
           {cupColorVariants.length === 0 ? (
             <p className="text-xs text-muted-foreground italic">
@@ -889,7 +889,7 @@ export function ProductForm({
                     key={v.id}
                     type="button"
                     onClick={() => toggleCupColor(v.id)}
-                    title={outOfStock ? "Brak na stanie — klient zobaczy kolor jako niedostępny, dopóki nie uzupełnisz stanu w zakładce Warianty" : undefined}
+                    title={outOfStock ? "Brak na stanie — kolor jest ukryty na sklepie, dopóki nie uzupełnisz stanu w zakładce Warianty" : undefined}
                     className={`relative overflow-hidden rounded-xl border-2 transition ${
                       selected
                         ? "border-primary ring-2 ring-primary/30"

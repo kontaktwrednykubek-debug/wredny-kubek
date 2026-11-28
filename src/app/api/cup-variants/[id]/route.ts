@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { z } from "zod";
+import { CUP_VARIANT_BASE_COLS, CUP_VARIANT_COLS } from "@/lib/cupVariants";
 
 async function requireAdmin(supabase: ReturnType<typeof createSupabaseServerClient>) {
   const { data: { user } } = await supabase.auth.getUser();
@@ -17,6 +18,7 @@ const patchSchema = z.object({
   priceGrosze: z.number().int().min(0).max(1000000).nullable().optional(),
   materials: z.array(z.string().min(1).max(60)).max(20).optional(),
   extraInfo: z.array(z.string().min(1).max(80)).max(20).optional(),
+  description: z.string().max(500).nullable().optional(),
 });
 
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
@@ -35,12 +37,14 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   if (parsed.data.priceGrosze !== undefined) patch.price_grosze = parsed.data.priceGrosze;
   if (parsed.data.materials !== undefined) patch.materials = parsed.data.materials;
   if (parsed.data.extraInfo !== undefined) patch.extra_info = parsed.data.extraInfo;
+  if (parsed.data.description !== undefined)
+    patch.description = parsed.data.description?.trim() || null;
 
   const { data, error } = await supabase
     .from("cup_color_variants")
     .update(patch)
     .eq("id", params.id)
-    .select("id, name, image_url, sort_order, stock_count, price_grosze, materials, extra_info")
+    .select("description" in patch ? CUP_VARIANT_COLS : CUP_VARIANT_BASE_COLS)
     .single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ variant: data });

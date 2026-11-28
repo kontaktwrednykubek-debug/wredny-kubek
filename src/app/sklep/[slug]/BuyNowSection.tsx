@@ -22,6 +22,7 @@ type Variant = {
   priceGrosze?: number | null; // cena custom wariantu; null = cena bazowa
   materials?: string[]; // specyfikacja: z czego wykonany
   extraInfo?: string[]; // specyfikacja: informacje dodatkowe
+  description?: string | null; // krótki opis koloru (pod kafelkami)
 };
 
 type DesignVersion = { id: string; name: string; imageUrl: string; images: string[] };
@@ -132,22 +133,37 @@ export function BuyNowSection({
   
   // Czy produkt w ogóle ma warianty kolorów. Bez nich kupujemy bez wyboru koloru.
   const hasColorVariants = variants.length > 0;
-  // Kafelki kolorów tylko dla wybranej pojemności (także te bez stanu — z „BRAK”).
-  const visibleVariants = variantsForCapacity(variants, capacity, sortedCapacities[0] ?? null);
+  // Kolory bez stanu są ukryte — wrócą same, gdy admin uzupełni stan.
+  const inStockVariants = React.useMemo(
+    () => variants.filter((v) => v.stockCount > 0),
+    [variants],
+  );
+  const allSoldOut = hasColorVariants && inStockVariants.length === 0;
+  // Pojemności, w których jest choć jeden kolor na stanie (gdy wszystko
+  // wyprzedane — pokazujemy wszystkie, żeby było widać, co wróci).
+  const availableCapacities = React.useMemo(() => {
+    if (!hasColorVariants) return sortedCapacities;
+    const avail = sortedCapacities.filter(
+      (cap) => variantsForCapacity(inStockVariants, cap, sortedCapacities[0] ?? null).length > 0,
+    );
+    return avail.length ? avail : sortedCapacities;
+  }, [hasColorVariants, sortedCapacities, inStockVariants]);
+  // Gdy wybrana pojemność nie ma kolorów na stanie — przełącz na pierwszą dostępną.
+  React.useEffect(() => {
+    if (capacity && !availableCapacities.includes(capacity)) {
+      setCapacity(availableCapacities[0] ?? null);
+    }
+  }, [capacity, availableCapacities]);
+  // Kafelki kolorów: tylko na stanie i tylko dla wybranej pojemności.
+  const visibleVariants = variantsForCapacity(inStockVariants, capacity, sortedCapacities[0] ?? null);
 
-  // Auto-wybór koloru: pierwszy NA STANIE w wybranej pojemności (fallback:
-  // pierwszy z tej pojemności). Po zmianie pojemności kolor z innej się podmienia.
+  // Auto-wybór koloru: pierwszy widoczny. Po zmianie pojemności kolor się podmienia.
   React.useEffect(() => {
     if (variants.length === 0) return;
-    const visible = variantsForCapacity(variants, capacity, sortedCapacities[0] ?? null);
+    const visible = variantsForCapacity(inStockVariants, capacity, sortedCapacities[0] ?? null);
     if (color && visible.some((v) => v.id === color)) return;
-    const next = visible.find((v) => v.stockCount > 0) ?? visible[0] ?? null;
-    setColor(next?.id ?? null);
-  }, [variants, capacity, color, sortedCapacities]);
-  const capacityUnavailable =
-    capacities.length > 0 &&
-    hasColorVariants &&
-    (visibleVariants.length === 0 || visibleVariants.every((v) => v.stockCount === 0));
+    setColor(visible[0]?.id ?? null);
+  }, [variants, inStockVariants, capacity, color, sortedCapacities]);
 
   // maxQty ZAWSZE limituje zakup do dostępnego stanu. Dla produktu bez wariantów
   // stanem jest baseStock (pole „Ilość"); null = brak limitu.
@@ -161,7 +177,7 @@ export function BuyNowSection({
   // Wyprzedane: produkt bez wariantów ze stanem 0, LUB wybrany kolor ma 0 szt.
   const isSoldOut =
     (!hasColorVariants && baseStock === 0) ||
-    (hasColorVariants && selectedVariant != null && selectedVariant.stockCount === 0);
+    (hasColorVariants && (allSoldOut || (selectedVariant != null && selectedVariant.stockCount === 0)));
   // Mało sztuk (1–5): dla produktu bez wariantów (stan bazowy) lub wybranego koloru.
   // Przy wariantach pokazujemy tylko, gdy admin włączył widoczność stanu.
   const effectiveStock = hasColorVariants
@@ -288,7 +304,7 @@ export function BuyNowSection({
             <span className="text-muted-foreground">{capacity ?? ""}</span>
           </p>
           <div className="flex flex-wrap gap-2">
-            {sortedCapacities.map((cap) => (
+            {availableCapacities.map((cap) => (
               <button
                 key={cap}
                 type="button"
@@ -307,7 +323,7 @@ export function BuyNowSection({
       )}
 
       {/* Kolory kubka z obrazkami — tylko dla wybranej pojemności */}
-      {variants.length > 0 && (
+      {visibleVariants.length > 0 && (
         <div>
           <p className="mb-2 text-sm font-medium">
             Kolor:{" "}
@@ -330,22 +346,17 @@ export function BuyNowSection({
           </p>
           <div className="flex flex-wrap gap-3">
             {visibleVariants.map((c) => {
-              const stock = c.stockCount;
-              // ZAWSZE wyłącz przycisk gdy brak na stanie (niezależnie od showVariantStock)
-              const isDisabled = stock === 0;
               return (
                 <button
                   key={c.id}
                   type="button"
-                  disabled={isDisabled}
                   onClick={() => setColor(c.id)}
-                  title={isDisabled ? `${c.name} — brak na stanie` : c.name}
-                  aria-label={isDisabled ? `${c.name} — brak na stanie` : c.name}
+                  title={c.name}
+                  aria-label={c.name}
+                  aria-pressed={color === c.id}
                   className={`relative overflow-hidden rounded-lg border-2 transition-all ${
                     color === c.id
                       ? "border-primary ring-2 ring-primary/20"
-                      : isDisabled
-                      ? "border-muted bg-muted cursor-not-allowed opacity-50"
                       : "border-border hover:border-primary/50"
                   }`}
                 >
@@ -357,14 +368,6 @@ export function BuyNowSection({
                       className="object-cover"
                       sizes="(max-width: 640px) 48px, 64px"
                     />
-                    {isDisabled && (
-                      <div className="absolute inset-0 bg-muted/60 flex flex-col items-center justify-center gap-0.5">
-                        <Package className="h-4 w-4 text-muted-foreground" />
-                        <span className="rounded bg-destructive px-1 text-[9px] font-bold uppercase leading-tight text-destructive-foreground">
-                          brak
-                        </span>
-                      </div>
-                    )}
                   </div>
                   {color === c.id && (
                     <div className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-primary flex items-center justify-center">
@@ -375,14 +378,14 @@ export function BuyNowSection({
               );
             })}
           </div>
-          {capacityUnavailable && (
-            <p className="mt-2 text-sm text-destructive">
-              {visibleVariants.length === 0
-                ? `Brak kolorów w pojemności ${capacity}.`
-                : `Pojemność ${capacity} jest chwilowo niedostępna.`}
-            </p>
-          )}
         </div>
+      )}
+
+      {/* Krótki opis wybranego koloru — między kafelkami a specyfikacją */}
+      {selectedVariant?.description && (
+        <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
+          {selectedVariant.description}
+        </p>
       )}
 
       {/* Specyfikacja wybranego koloru — zmienia się wraz z wariantem */}

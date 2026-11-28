@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { selectWithDescription } from "@/lib/cupVariants";
 
 export async function GET(
   _req: Request,
@@ -34,11 +35,13 @@ export async function GET(
   }
   
   // Get only the selected cup variants with global stock + global price
-  const { data: globalVariants, error: globalError } = await supabase
-    .from("cup_color_variants")
-    .select("id, name, image_url, sort_order, stock_count, price_grosze, materials, extra_info")
-    .in("id", selectedIds)
-    .order("sort_order", { ascending: true });
+  const { data: globalVariants, error: globalError } = await selectWithDescription<any[]>((cols) =>
+    supabase
+      .from("cup_color_variants")
+      .select(cols)
+      .in("id", selectedIds)
+      .order("sort_order", { ascending: true }),
+  );
     
   if (globalError) {
     console.error("[product-variants] Error:", { globalError });
@@ -61,6 +64,8 @@ export async function GET(
       // Specyfikacja globalna koloru — zmienia się wraz z wybranym wariantem.
       materials: (item.materials as string[] | null) ?? [],
       extraInfo: (item.extra_info as string[] | null) ?? [],
+      // Krótki opis koloru — pod kafelkami wariantów na stronie produktu.
+      description: (item.description as string | null)?.trim() || null,
       globalStock, // For admin reference
     };
   }) ?? [];

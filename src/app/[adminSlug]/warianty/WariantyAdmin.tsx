@@ -16,6 +16,7 @@ export type CupColorVariant = {
   price_grosze?: number | null;
   materials?: string[];
   extra_info?: string[];
+  description?: string | null;
 };
 
 // Stałe opcje specyfikacji — zaznaczane przy kolorze, pojawiają się na produkcie.
@@ -121,6 +122,30 @@ function VariantCard({
   const [materials, setMaterials] = React.useState<string[]>(variant.materials ?? []);
   const [extraInfo, setExtraInfo] = React.useState<string[]>(variant.extra_info ?? []);
   const [savingSpec, setSavingSpec] = React.useState(false);
+  const [description, setDescription] = React.useState(variant.description ?? "");
+  const [savingDesc, setSavingDesc] = React.useState(false);
+  const [descError, setDescError] = React.useState<string | null>(null);
+  const descDirty = description.trim() !== (variant.description ?? "").trim();
+
+  async function saveDescription() {
+    if (!descDirty) return;
+    setSavingDesc(true);
+    setDescError(null);
+    try {
+      const res = await fetch(`/api/cup-variants/${variant.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ description: description.trim() || null }),
+      });
+      if (!res.ok) {
+        setDescError("Nie zapisano — czy migracja 0026 jest wgrana?");
+        return;
+      }
+      onSaved();
+    } finally {
+      setSavingDesc(false);
+    }
+  }
 
   // Zapisuje specyfikację (materiały / info) od razu po kliknięciu checkboxa.
   async function saveSpec(next: { materials?: string[]; extraInfo?: string[] }) {
@@ -363,6 +388,44 @@ function VariantCard({
         )}
       </div>
 
+      {/* Krótki opis — widoczny na stronie produktu pod kafelkami kolorów */}
+      <div className="border-t border-border/50 px-3 py-3">
+        <div className="mb-1.5 flex items-center justify-between">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            Krótki opis
+          </span>
+          {savingDesc && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
+        </div>
+        <textarea
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          onBlur={() => void saveDescription()}
+          maxLength={500}
+          rows={3}
+          placeholder="np. Klasyczny biały kubek — idealny pod nadruk."
+          className="w-full resize-y rounded-lg border border-input bg-background px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
+        />
+        <div className="mt-1 flex items-center justify-between gap-2">
+          <span className="text-[10px] text-muted-foreground">
+            {descError ? (
+              <span className="text-destructive">{descError}</span>
+            ) : (
+              "Pojawi się na stronie produktu pod wyborem koloru."
+            )}
+          </span>
+          {descDirty && (
+            <button
+              type="button"
+              onClick={() => void saveDescription()}
+              disabled={savingDesc}
+              className="flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-primary hover:bg-primary/10"
+            >
+              <Save className="h-3 w-3" /> Zapisz
+            </button>
+          )}
+        </div>
+      </div>
+
       {/* Specyfikacja koloru — materiały + informacje dodatkowe */}
       <div className="border-t border-border/50 px-3 py-3">
         <div className="mb-1.5 flex items-center justify-between">
@@ -424,6 +487,7 @@ function AddVariantForm({ onSaved, onCancel }: { onSaved: () => void; onCancel: 
   const [name, setName] = React.useState("");
   const [imageUrl, setImageUrl] = React.useState<string | null>(null);
   const [stockCount, setStockCount] = React.useState(0);
+  const [description, setDescription] = React.useState("");
   const [uploading, setUploading] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -454,7 +518,12 @@ function AddVariantForm({ onSaved, onCancel }: { onSaved: () => void; onCancel: 
       const res = await fetch("/api/cup-variants", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), imageUrl, stockCount }),
+        body: JSON.stringify({
+          name: name.trim(),
+          imageUrl,
+          stockCount,
+          description: description.trim() || null,
+        }),
       });
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
@@ -502,6 +571,14 @@ function AddVariantForm({ onSaved, onCancel }: { onSaved: () => void; onCancel: 
               value={stockCount}
               onChange={(e) => setStockCount(parseInt(e.target.value) || 0)}
               placeholder="Ilość na stanie"
+              className={inputCls}
+            />
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              maxLength={500}
+              rows={2}
+              placeholder="Krótki opis (opcjonalnie) — pokaże się na stronie produktu pod wyborem koloru"
               className={inputCls}
             />
           </div>

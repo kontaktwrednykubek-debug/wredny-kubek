@@ -1,14 +1,14 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { WariantyAdmin, type CupColorVariant } from "./WariantyAdmin";
+import { selectWithDescription } from "@/lib/cupVariants";
 
 export const metadata = { title: "Warianty kubków" };
 
 export default async function WariantyPage() {
   const supabase = createSupabaseServerClient();
-  const { data } = await supabase
-    .from("cup_color_variants")
-    .select("id, name, image_url, sort_order, stock_count, price_grosze, materials, extra_info")
-    .order("sort_order", { ascending: true });
+  const { data } = await selectWithDescription<any[]>((cols) =>
+    supabase.from("cup_color_variants").select(cols).order("sort_order", { ascending: true }),
+  );
 
   const variants: CupColorVariant[] = (data ?? []).map((v) => ({
     id: v.id as string,
@@ -17,6 +17,9 @@ export default async function WariantyPage() {
     sort_order: (v.sort_order as number) ?? 100,
     stock_count: (v.stock_count as number) ?? 0,
     price_grosze: (v.price_grosze as number | null) ?? null,
+    materials: (v.materials as string[] | null) ?? [],
+    extra_info: (v.extra_info as string[] | null) ?? [],
+    description: (v.description as string | null) ?? null,
   }));
 
   return <WariantyAdmin variants={variants} />;
