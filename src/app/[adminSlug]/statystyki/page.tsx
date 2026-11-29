@@ -137,8 +137,9 @@ export default async function StatystykiPage({
       p.slug as string,
       {
         title: p.title as string,
-        cats:
-          ((p.categories as string[] | null) ?? [(p.category as string | null) ?? ""]).filter(Boolean),
+        // Główna kategoria = pierwsza zaznaczona w formularzu (pole `category`).
+        mainCat:
+          ((p.category as string | null) || (p.categories as string[] | null)?.[0] || null),
       },
     ]),
   );
@@ -161,6 +162,7 @@ export default async function StatystykiPage({
   const series = buckets.map(() => 0);
   // Rankingi
   const byProduct = new Tally();
+  // Każdy produkt liczony raz — tylko w swojej głównej kategorii.
   const byCategory = new Tally();
   const byColor = new Tally();
   const byCapacity = new Tally();
@@ -170,9 +172,26 @@ export default async function StatystykiPage({
   const hours = Array.from({ length: 24 }, () => 0);
   const seenGroups = new Set<string>();
 
+  // Rabat jest zapisany przy pierwszej pozycji koszyka — rozkładamy go
+  // proporcjonalnie na wszystkie pozycje, żeby kwoty w rankingach były po rabacie.
+  const groupGross = new Map<string, number>();
+  const groupDiscount = new Map<string, number>();
+  for (const { o } of current) {
+    const g = o.group_id ?? o.id;
+    groupGross.set(g, (groupGross.get(g) ?? 0) + (o.amount_grosze ?? 0));
+    groupDiscount.set(g, (groupDiscount.get(g) ?? 0) + (o.discount_grosze ?? 0));
+  }
+  const netOf = (o: OrderRow) => {
+    const g = o.group_id ?? o.id;
+    const gross = groupGross.get(g) ?? 0;
+    const disc = groupDiscount.get(g) ?? 0;
+    const a = o.amount_grosze ?? 0;
+    return gross > 0 ? a - (disc * a) / gross : a;
+  };
+
   for (const { o, w } of current) {
     const qty = o.quantity ?? 1;
-    const amount = o.amount_grosze ?? 0;
+    const amount = netOf(o);
     series[bucketIndex(period, w)] += amount - (o.discount_grosze ?? 0);
 
     const slug = o.product_id.startsWith("shop:") ? o.product_id.slice(5) : null;
@@ -180,12 +199,11 @@ export default async function StatystykiPage({
     const productLabel = product?.title ?? (slug ? o.label ?? slug : "Projekt własny (edytor)");
     byProduct.add(slug ?? o.product_id, productLabel, qty, amount);
 
-    const cats = product?.cats.length ? product.cats : [slug ? "bez-kategorii" : "projekt-wlasny"];
-    for (const c of cats) {
-      const name =
-        catNames.get(c) ?? (c === "projekt-wlasny" ? "Projekt własny" : c === "bez-kategorii" ? "Bez kategorii" : c);
-      byCategory.add(c, name, qty, amount);
-    }
+    const c = product?.mainCat ?? (slug ? "bez-kategorii" : "projekt-wlasny");
+    const catName =
+      catNames.get(c) ??
+      (c === "projekt-wlasny" ? "Projekt własny" : c === "merch" ? "Do personalizacji" : c === "bez-kategorii" ? "Bez kategorii" : c);
+    byCategory.add(c, catName, qty, amount);
 
     if (o.variant_color) {
       const colorName = colorNames.get(o.variant_color) ?? "Usunięty kolor";
@@ -326,7 +344,7 @@ export default async function StatystykiPage({
 
           <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
             <RankCard title="Najlepiej sprzedające się produkty" rows={byProduct.top(10)} />
-            <RankCard title="Kategorie" rows={byCategory.top(10)} />
+            <RankCard title="Kategorie" rows={byCategory.top(10)} note="Każdy produkt liczony raz — w swojej głównej kategorii." />
             <RankCard title="Kolory kubków" rows={byColor.top(10, "qty")} by="qty" />
             <RankCard title="Pojemność" rows={byCapacity.top(10, "qty")} by="qty" />
             <RankCard title="Miasta" rows={byCity.top(10, "qty")} by="qty" unit="zam." />
@@ -457,6 +475,7 @@ function RankCard({
   by = "revenue",
   unit = "szt.",
   moneyLabel,
+  note,
   empty = "Brak danych w tym okresie.",
 }: {
   title: string;
@@ -464,6 +483,7 @@ function RankCard({
   by?: "revenue" | "qty";
   unit?: string;
   moneyLabel?: string;
+  note?: string;
   empty?: string;
 }) {
   const max = Math.max(...rows.map((r) => r[by]), 0);
@@ -471,6 +491,7 @@ function RankCard({
     <Card>
       <CardHeader className="pb-2">
         <CardTitle className="text-base">{title}</CardTitle>
+        {note && <p className="text-xs text-muted-foreground">{note}</p>}
       </CardHeader>
       <CardContent>
         {rows.length === 0 ? (
@@ -491,7 +512,7 @@ function RankCard({
                     {r.revenue > 0 && (
                       <>
                         {" · "}
-                        {formatPrice(r.revenue)}
+                        {formatPrice(Math.round(r.revenue))}
                         {moneyLabel ? ` ${moneyLabel}` : ""}
                       </>
                     )}
