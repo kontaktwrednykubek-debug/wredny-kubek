@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X, LayoutDashboard, ShoppingCart, Package, Tags, Palette, Truck, Percent, Users, MessageSquare, ImageIcon, Music2, Megaphone } from "lucide-react";
+import { Menu, X, LayoutDashboard, ShoppingCart, Package, Tags, Palette, Truck, Percent, Users, MessageSquare, ImageIcon, Music2, Megaphone, BarChart3 } from "lucide-react";
 
 type Item = { href: string; label: string; icon: React.ReactNode };
 
@@ -13,6 +13,7 @@ export function AdminSidebar({ base }: { base: string }) {
 
   const items: Item[] = [
     { href: base, label: "Dashboard", icon: <LayoutDashboard className="h-4 w-4" /> },
+    { href: `${base}/statystyki`, label: "Statystyki", icon: <BarChart3 className="h-4 w-4" /> },
     { href: `${base}/zamowienia`, label: "Zamówienia", icon: <ShoppingCart className="h-4 w-4" /> },
     { href: `${base}/produkty`, label: "Produkty", icon: <Package className="h-4 w-4" /> },
     { href: `${base}/kategorie`, label: "Kategorie", icon: <Tags className="h-4 w-4" /> },
