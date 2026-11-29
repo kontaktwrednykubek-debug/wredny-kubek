@@ -1,60 +1,36 @@
+"use client";
+
 /**
- * Wykresy statystyk w SVG (bez biblioteki) — słupki z efektem 3D,
- * porównanie lat i wykres kołowy 3D. Renderowane po stronie serwera;
- * wartość słupka/wycinka pokazuje się po najechaniu (dymek).
+ * Interaktywne wykresy statystyk w SVG (bez biblioteki):
+ *  - słupki 3D (jedna lub kilka serii obok siebie),
+ *  - wykres kołowy 3D.
+ * Wykres mierzy swoją szerokość i rysuje w pikselach ekranu, więc napisy
+ * mają zawsze ten sam, czytelny rozmiar — także na telefonie.
+ * Najechanie myszką lub dotknięcie palcem pokazuje dymek z wartościami.
  */
 
-/** Paleta serii — czytelna w jasnym i ciemnym motywie. */
-export const SERIES_COLORS = [
-  "hsl(184 61% 50%)", // turkus (kolor sklepu)
-  "hsl(38 92% 55%)", // bursztyn
-  "hsl(262 60% 62%)", // fiolet
-  "hsl(346 75% 60%)", // róż
-  "hsl(199 85% 55%)", // błękit
-  "hsl(84 60% 48%)", // limonka
-  "hsl(24 90% 58%)", // pomarańcz
-  "hsl(220 12% 55%)", // szary (reszta)
-];
+import * as React from "react";
+import { SERIES_COLORS, formatAxis, formatValue, type ValueKind } from "./chartTheme";
 
-const DEPTH = 7; // głębokość efektu 3D (px w układzie viewBox)
-
-/** Jeden słupek 3D: przód + jaśniejsza góra + ciemniejszy bok. */
-function Bar3D({
-  x,
-  w,
-  h,
-  base,
-  color,
-  title,
-}: {
-  x: number;
-  w: number;
-  h: number;
-  base: number;
-  color: string;
-  title: string;
-}) {
-  const d = Math.min(DEPTH, w * 0.45);
-  const y = base - h;
-  return (
-    <g className="transition-opacity hover:opacity-80">
-      <title>{title}</title>
-      {/* bok */}
-      <polygon points={`${x + w},${y} ${x + w + d},${y - d} ${x + w + d},${base - d} ${x + w},${base}`} fill={color} />
-      <polygon points={`${x + w},${y} ${x + w + d},${y - d} ${x + w + d},${base - d} ${x + w},${base}`} fill="black" opacity={0.28} />
-      {/* przód */}
-      <rect x={x} y={y} width={w} height={h} fill={color} />
-      <rect x={x} y={y} width={w * 0.35} height={h} fill="white" opacity={0.08} />
-      {/* góra */}
-      <polygon points={`${x},${y} ${x + d},${y - d} ${x + w + d},${y - d} ${x + w},${y}`} fill={color} />
-      <polygon points={`${x},${y} ${x + d},${y - d} ${x + w + d},${y - d} ${x + w},${y}`} fill="white" opacity={0.35} />
-    </g>
-  );
+/** Szerokość kontenera na żywo (ResizeObserver). */
+function useWidth<T extends HTMLElement>(fallback = 0) {
+  const ref = React.useRef<T>(null);
+  const [width, setWidth] = React.useState(fallback);
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    setWidth(el.clientWidth);
+    const ro = new ResizeObserver(([e]) => setWidth(Math.round(e.contentRect.width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, width] as const;
 }
 
-/** „Ładna” górna granica osi (1, 2, 2.5, 5 × 10^n). */
-function niceMax(v: number): number {
-  if (v <= 0) return 1;
+/** Górna granica osi: „ładna” liczba; dla liczników — podzielna przez 4 (całe kreski). */
+function axisTop(v: number, kind: ValueKind): number {
+  if (kind !== "money") return Math.max(4, Math.ceil(v / 4) * 4);
+  if (v <= 0) return 10000;
   const p = 10 ** Math.floor(Math.log10(v));
   for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p;
   return 10 * p;
@@ -62,217 +38,342 @@ function niceMax(v: number): number {
 
 type Series = { name: string; values: number[]; color?: string };
 
-/**
- * Słupki 3D — jedna seria (np. przychód wg dni) albo kilka obok siebie
- * (np. ten sam miesiąc w różnych latach).
- */
+/** Słupek 3D: przód + jaśniejsza góra + ciemniejszy bok. */
+function Bar3D({ x, w, h, base, color, dim }: { x: number; w: number; h: number; base: number; color: string; dim: boolean }) {
+  const d = Math.min(6, w * 0.4);
+  const y = base - h;
+  const side = `${x + w},${y} ${x + w + d},${y - d} ${x + w + d},${base - d} ${x + w},${base}`;
+  const top = `${x},${y} ${x + d},${y - d} ${x + w + d},${y - d} ${x + w},${y}`;
+  return (
+    <g style={{ opacity: dim ? 0.45 : 1, transition: "opacity .15s" }}>
+      <polygon points={side} fill={color} />
+      <polygon points={side} fill="black" opacity={0.28} />
+      <rect x={x} y={y} width={w} height={h} fill={color} />
+      <rect x={x} y={y} width={w * 0.35} height={h} fill="white" opacity={0.1} />
+      <polygon points={top} fill={color} />
+      <polygon points={top} fill="white" opacity={0.35} />
+    </g>
+  );
+}
+
 export function Bars3D({
   labels,
+  tooltipLabels,
   series,
-  format,
-  axisFormat = format,
-  height = 280,
+  kind,
+  height = 260,
 }: {
+  /** Krótkie podpisy osi X (np. „12”, „lis”). */
   labels: string[];
+  /** Pełne nazwy do dymka (np. „12 listopada 2026”); domyślnie = labels. */
+  tooltipLabels?: string[];
   series: Series[];
-  format: (n: number) => string;
-  axisFormat?: (n: number) => string;
+  kind: ValueKind;
   height?: number;
 }) {
-  const W = 900;
-  const padL = 64;
-  const padR = 18;
-  const padT = 18;
-  const padB = 30;
-  const plotW = W - padL - padR;
+  const [ref, W] = useWidth<HTMLDivElement>();
+  const [active, setActive] = React.useState<number | null>(null);
+
+  const narrow = W < 480;
+  const padL = narrow ? 44 : 56;
+  const padR = 12;
+  const padT = 14;
+  const padB = 26;
+  const plotW = Math.max(50, W - padL - padR);
   const plotH = height - padT - padB;
   const base = padT + plotH;
-  const all = series.flatMap((s) => s.values);
-  const top = niceMax(Math.max(0, ...all));
-  const slot = plotW / labels.length;
-  const groupW = slot * (series.length > 1 ? 0.78 : 0.62);
+  const top = axisTop(Math.max(0, ...series.flatMap((s) => s.values)), kind);
+  const n = labels.length;
+  const slot = plotW / n;
+  const groupW = slot * (series.length > 1 ? 0.8 : 0.64);
   const barW = groupW / series.length;
-  const every = labels.length > 24 ? 5 : labels.length > 12 ? 2 : 1;
-  const ticks = [0, 0.25, 0.5, 0.75, 1];
+  // Podpisy osi X co tyle, żeby się nie nachodziły (~30 px na podpis).
+  const maxLabels = Math.max(2, Math.floor(plotW / (narrow ? 30 : 36)));
+  const every = Math.ceil(n / maxLabels);
+  const colorOf = (s: Series, i: number) => s.color ?? SERIES_COLORS[i % SERIES_COLORS.length];
+
+  function indexAt(clientX: number, svg: SVGSVGElement) {
+    const x = clientX - svg.getBoundingClientRect().left - padL;
+    const i = Math.floor(x / slot);
+    return i >= 0 && i < n ? i : null;
+  }
+
+  const total = active != null ? series.reduce((s, x) => s + (x.values[active] ?? 0), 0) : 0;
+  const tipX = active != null ? padL + active * slot + slot / 2 : 0;
 
   return (
-    <div className="space-y-2">
-      <div className="-mx-2 overflow-x-auto px-2">
-        <svg viewBox={`0 0 ${W} ${height}`} className="h-auto w-full min-w-[560px]" role="img">
+    <div className="space-y-3">
+      {/* SVG jest pozycjonowany absolutnie — nie rozpycha karty; rysujemy po pomiarze szerokości. */}
+      <div ref={ref} className="relative w-full min-w-0 select-none" style={{ height }}>
+        {W > 0 && (
+        <svg
+          width={W}
+          height={height}
+          className="absolute inset-0 block touch-pan-y"
+          role="img"
+          aria-label={`Wykres: ${series.map((s) => s.name).join(", ")}`}
+          onPointerMove={(e) => e.pointerType === "mouse" && setActive(indexAt(e.clientX, e.currentTarget))}
+          onPointerLeave={(e) => e.pointerType === "mouse" && setActive(null)}
+          onPointerDown={(e) => {
+            const i = indexAt(e.clientX, e.currentTarget);
+            // Dotyk: drugie dotknięcie tego samego słupka chowa dymek.
+            setActive((cur) => (e.pointerType !== "mouse" && cur === i ? null : i));
+          }}
+        >
           {/* podłoga 3D */}
-          <polygon
-            points={`${padL},${base} ${padL + DEPTH},${base - DEPTH} ${W - padR + DEPTH},${base - DEPTH} ${W - padR},${base}`}
-            className="fill-muted"
-          />
+          <polygon points={`${padL},${base} ${padL + 6},${base - 6} ${W - padR},${base - 6} ${W - padR - 6},${base}`} className="fill-muted" />
           {/* siatka + oś Y */}
-          {ticks.map((t) => {
+          {[0, 0.25, 0.5, 0.75, 1].map((t) => {
             const y = base - t * plotH;
             return (
               <g key={t}>
-                <line x1={padL + DEPTH} x2={W - padR + DEPTH} y1={y - DEPTH} y2={y - DEPTH} className="stroke-border" strokeDasharray={t === 0 ? undefined : "3 4"} />
-                <text x={padL - 8} y={y + 4} textAnchor="end" className="fill-muted-foreground text-[11px]">
-                  {axisFormat(top * t)}
+                <line x1={padL} x2={W - padR} y1={y} y2={y} className="stroke-border" strokeDasharray={t === 0 ? undefined : "3 4"} />
+                <text x={padL - 6} y={y + 4} textAnchor="end" className="fill-muted-foreground" fontSize={11}>
+                  {formatAxis(kind, top * t)}
                 </text>
               </g>
             );
           })}
+          {/* podświetlenie wybranej kolumny */}
+          {active != null && <rect x={padL + active * slot} y={padT} width={slot} height={plotH} className="fill-primary/10" rx={4} />}
           {/* słupki */}
-          {labels.map((label, i) =>
+          {labels.map((_, i) =>
             series.map((s, si) => {
               const v = s.values[i] ?? 0;
-              const h = top > 0 ? (v / top) * plotH : 0;
               const x = padL + i * slot + (slot - groupW) / 2 + si * barW;
-              const color = s.color ?? SERIES_COLORS[si % SERIES_COLORS.length];
-              const title = `${series.length > 1 ? `${s.name} · ` : ""}${label}: ${format(v)}`;
+              const w = Math.max(2, barW - (series.length > 1 ? 1.5 : 0));
+              const dim = active != null && active !== i;
               return v > 0 ? (
-                <Bar3D key={`${i}-${si}`} x={x} w={Math.max(2, barW - (series.length > 1 ? 2 : 0))} h={Math.max(2, h)} base={base} color={color} title={title} />
+                <Bar3D key={`${i}-${si}`} x={x} w={w} h={Math.max(2, (v / top) * plotH)} base={base} color={colorOf(s, si)} dim={dim} />
               ) : (
-                <rect key={`${i}-${si}`} x={x} y={base - 1.5} width={Math.max(2, barW - 2)} height={1.5} className="fill-border">
-                  <title>{title}</title>
-                </rect>
+                <rect key={`${i}-${si}`} x={x} y={base - 1.5} width={w} height={1.5} className="fill-border" />
               );
             }),
           )}
           {/* oś X */}
           {labels.map((label, i) =>
-            i % every === 0 || i === labels.length - 1 ? (
-              <text key={i} x={padL + i * slot + slot / 2} y={height - 8} textAnchor="middle" className="fill-muted-foreground text-[11px]">
+            i % every === 0 ? (
+              <text
+                key={i}
+                x={padL + i * slot + slot / 2}
+                y={height - 7}
+                textAnchor="middle"
+                fontSize={11}
+                className={active === i ? "fill-foreground font-semibold" : "fill-muted-foreground"}
+              >
                 {label}
               </text>
             ) : null,
           )}
         </svg>
+        )}
+
+        {/* Dymek z wartościami */}
+        {active != null && (
+          <div
+            className="pointer-events-none absolute top-0 z-10 min-w-[9rem] rounded-xl border border-border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-lg"
+            style={{
+              left: Math.min(Math.max(tipX, 80), W - 80),
+              transform: "translateX(-50%)",
+            }}
+          >
+            <p className="mb-1 font-semibold">{(tooltipLabels ?? labels)[active]}</p>
+            {series.map((s, si) => (
+              <p key={s.name} className="flex items-center justify-between gap-3 tabular-nums">
+                <span className="flex items-center gap-1.5 text-muted-foreground">
+                  <span className="h-2.5 w-2.5 rounded-sm" style={{ background: colorOf(s, si) }} />
+                  {s.name}
+                </span>
+                <span className="font-semibold">{formatValue(kind, s.values[active] ?? 0)}</span>
+              </p>
+            ))}
+            {series.length > 1 && total === 0 && <p className="text-xs text-muted-foreground">brak sprzedaży</p>}
+          </div>
+        )}
       </div>
-      {series.length > 1 && <Legend items={series.map((s, i) => ({ name: s.name, color: s.color ?? SERIES_COLORS[i % SERIES_COLORS.length] }))} />}
+
+      {series.length > 1 && <Legend items={series.map((s, i) => ({ name: s.name, color: colorOf(s, i) }))} />}
+      <p className="text-xs text-muted-foreground">
+        Najedź lub dotknij słupka, żeby zobaczyć wartość.
+      </p>
     </div>
   );
 }
 
-export function Legend({ items }: { items: { name: string; color: string; extra?: string }[] }) {
+export function Legend({ items }: { items: { name: string; color: string }[] }) {
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs">
+    <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
       {items.map((it) => (
         <li key={it.name} className="flex items-center gap-1.5">
           <span className="h-3 w-3 shrink-0 rounded-sm" style={{ background: it.color }} />
           <span className="font-medium">{it.name}</span>
-          {it.extra && <span className="text-muted-foreground">{it.extra}</span>}
         </li>
       ))}
     </ul>
   );
 }
 
-/** Wykres kołowy 3D (pochylony „tort”) z legendą i procentami. */
+/** Wykres kołowy 3D z legendą pod spodem. Dotknięcie wycinka lub wiersza legendy go wyróżnia. */
 export function Pie3D({
   items,
-  format,
+  kind,
   max = 7,
 }: {
   items: { label: string; value: number }[];
-  format: (n: number) => string;
+  kind: ValueKind;
   max?: number;
 }) {
+  const [active, setActive] = React.useState<number | null>(null);
   const sorted = [...items].filter((i) => i.value > 0).sort((a, b) => b.value - a.value);
   // Najmniejsze łączymy w „Pozostałe”, żeby koło było czytelne.
   const head = sorted.slice(0, max);
-  const rest = sorted.slice(max).reduce((s, i) => s + i.value, 0);
-  const slices = rest > 0 ? [...head, { label: "Pozostałe", value: rest }] : head;
+  const restItems = sorted.slice(max);
+  const rest = restItems.reduce((s, i) => s + i.value, 0);
+  const slices = rest > 0 ? [...head, { label: `Pozostałe (${restItems.length})`, value: rest }] : head;
   const total = slices.reduce((s, i) => s + i.value, 0);
   if (total === 0) return <p className="text-sm text-muted-foreground">Brak danych w tym okresie.</p>;
 
-  const cx = 160;
-  const cy = 95;
-  const rx = 140;
-  const ry = 72;
+  const cx = 170;
+  const cy = 92;
+  const rx = 150;
+  const ry = 76;
   const depth = 22;
-  const pt = (a: number, dy = 0) => [cx + rx * Math.cos(a), cy + dy + ry * Math.sin(a)] as const;
-  const colorOf = (i: number) =>
-    slices[i].label === "Pozostałe" ? SERIES_COLORS[7] : SERIES_COLORS[i % (SERIES_COLORS.length - 1)];
+  const TWO = Math.PI * 2;
+  const pt = (a: number) => [cx + rx * Math.cos(a), cy + ry * Math.sin(a)] as const;
 
   let acc = -Math.PI / 2;
   const arcs = slices.map((s, i) => {
     const a0 = acc;
-    const a1 = acc + (s.value / total) * Math.PI * 2;
+    const a1 = acc + (s.value / total) * TWO;
     acc = a1;
-    return { ...s, a0, a1, color: colorOf(i), pct: Math.round((s.value / total) * 1000) / 10 };
+    const isRest = rest > 0 && i === slices.length - 1;
+    return {
+      ...s,
+      a0,
+      a1,
+      color: isRest ? SERIES_COLORS[7] : SERIES_COLORS[i % 7],
+      pct: Math.round((s.value / total) * 1000) / 10,
+    };
   });
 
-  const wedge = (a0: number, a1: number, dy = 0) => {
-    if (a1 - a0 >= Math.PI * 2 - 1e-6) {
-      return `M ${cx - rx},${cy + dy} a ${rx},${ry} 0 1,0 ${rx * 2},0 a ${rx},${ry} 0 1,0 ${-rx * 2},0 Z`;
+  const wedge = (a0: number, a1: number) => {
+    if (a1 - a0 >= TWO - 1e-6) {
+      return `M ${cx - rx},${cy} a ${rx},${ry} 0 1,0 ${rx * 2},0 a ${rx},${ry} 0 1,0 ${-rx * 2},0 Z`;
     }
-    const [x0, y0] = pt(a0, dy);
-    const [x1, y1] = pt(a1, dy);
-    const large = a1 - a0 > Math.PI ? 1 : 0;
-    return `M ${cx},${cy + dy} L ${x0},${y0} A ${rx},${ry} 0 ${large},1 ${x1},${y1} Z`;
+    const [x0, y0] = pt(a0);
+    const [x1, y1] = pt(a1);
+    return `M ${cx},${cy} L ${x0},${y0} A ${rx},${ry} 0 ${a1 - a0 > Math.PI ? 1 : 0},1 ${x1},${y1} Z`;
   };
-  // Ścianka boczna widoczna tylko z przodu (kąty 0…π).
-  const wall = (a0: number, a1: number) => {
-    const s = Math.max(a0, 0);
-    const e = Math.min(a1, Math.PI);
-    if (e <= s) return null;
-    const [x0, y0] = pt(s);
-    const [x1, y1] = pt(e);
+  // Ścianka boczna — widoczna tylko z przodu (kąty 0…π).
+  const wall = (s: number, e: number) => {
+    const a = Math.max(s, 0);
+    const b = Math.min(e, Math.PI);
+    if (b <= a) return null;
+    const [x0, y0] = pt(a);
+    const [x1, y1] = pt(b);
     return `M ${x0},${y0} A ${rx},${ry} 0 0,1 ${x1},${y1} L ${x1},${y1 + depth} A ${rx},${ry} 0 0,0 ${x0},${y0 + depth} Z`;
   };
-  // Kąty normalizujemy do 0…2π, żeby ścianki z przodu się znalazły.
-  const norm = arcs.flatMap((a) => {
-    const two = Math.PI * 2;
-    let s = ((a.a0 % two) + two) % two;
+  const walls = arcs.flatMap((a, idx) => {
+    let s = ((a.a0 % TWO) + TWO) % TWO;
     let e = s + (a.a1 - a.a0);
-    const parts: { s: number; e: number; color: string }[] = [];
-    while (e > 0 && s < two * 2) {
-      parts.push({ s, e: Math.min(e, two), color: a.color });
-      if (e <= two) break;
+    const parts: { d: string; idx: number }[] = [];
+    for (let k = 0; k < 2; k++) {
+      const d = wall(s, Math.min(e, TWO));
+      if (d) parts.push({ d, idx });
+      if (e <= TWO) break;
       s = 0;
-      e -= two;
+      e -= TWO;
     }
     return parts;
   });
+  // Wyróżniony wycinek „wysuwa się” od środka.
+  const offset = (idx: number) => {
+    if (idx !== active || arcs.length < 2) return undefined;
+    const mid = (arcs[idx].a0 + arcs[idx].a1) / 2;
+    return `translate(${Math.cos(mid) * 12} ${Math.sin(mid) * 7})`;
+  };
+  const toggle = (i: number) => setActive((cur) => (cur === i ? null : i));
+  const sel = active != null ? arcs[active] : null;
 
   return (
-    <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center">
-      <svg viewBox="0 0 320 210" className="h-auto w-full max-w-[320px] shrink-0" role="img">
-        {/* cień */}
+    <div className="space-y-4">
+      <svg viewBox="0 0 340 200" className="mx-auto block h-auto w-full max-w-[360px] overflow-visible" role="img" onPointerLeave={(e) => e.pointerType === "mouse" && setActive(null)}>
         <ellipse cx={cx} cy={cy + depth + 10} rx={rx * 0.92} ry={ry * 0.5} fill="black" opacity={0.08} />
-        {/* ścianki */}
-        {norm.map((p, i) => {
-          const d = wall(p.s, p.e);
-          return d ? (
-            <g key={i}>
-              <path d={d} fill={p.color} />
-              <path d={d} fill="black" opacity={0.3} />
-            </g>
-          ) : null;
-        })}
-        {/* wierzch */}
-        {arcs.map((a) => (
-          <path key={a.label} d={wedge(a.a0, a.a1)} fill={a.color} stroke="hsl(var(--card))" strokeWidth={1.5} className="transition-opacity hover:opacity-85">
-            <title>{`${a.label}: ${format(a.value)} (${a.pct}%)`}</title>
-          </path>
+        {walls.map((w, i) => (
+          <g key={i} transform={offset(w.idx)}>
+            <path d={w.d} fill={arcs[w.idx].color} />
+            <path d={w.d} fill="black" opacity={0.3} />
+          </g>
         ))}
-        {/* procenty na większych wycinkach */}
-        {arcs.map((a) => {
-          if (a.pct < 7) return null;
+        {arcs.map((a, i) => (
+          <path
+            key={a.label}
+            d={wedge(a.a0, a.a1)}
+            transform={offset(i)}
+            fill={a.color}
+            stroke="hsl(var(--card))"
+            strokeWidth={1.5}
+            className="cursor-pointer"
+            style={{ opacity: active != null && active !== i ? 0.55 : 1, transition: "opacity .15s" }}
+            onPointerEnter={(e) => e.pointerType === "mouse" && setActive(i)}
+            onPointerDown={(e) => e.pointerType !== "mouse" && toggle(i)}
+          />
+        ))}
+        {arcs.map((a, i) => {
+          if (a.pct < 6) return null;
           const mid = (a.a0 + a.a1) / 2;
-          const [x, y] = [cx + rx * 0.62 * Math.cos(mid), cy + ry * 0.62 * Math.sin(mid)];
           return (
-            <text key={`t-${a.label}`} x={x} y={y + 4} textAnchor="middle" className="pointer-events-none fill-white text-[12px] font-bold" style={{ paintOrder: "stroke", stroke: "rgba(0,0,0,.35)", strokeWidth: 2 }}>
+            <text
+              key={`t-${a.label}`}
+              x={cx + rx * 0.62 * Math.cos(mid)}
+              y={cy + ry * 0.62 * Math.sin(mid) + 5}
+              transform={offset(i)}
+              textAnchor="middle"
+              fontSize={14}
+              fontWeight={700}
+              className="pointer-events-none fill-white"
+              style={{ paintOrder: "stroke", stroke: "rgba(0,0,0,.35)", strokeWidth: 2.5 }}
+            >
               {Math.round(a.pct)}%
             </text>
           );
         })}
       </svg>
-      <ul className="w-full space-y-1.5 text-sm">
-        {arcs.map((a) => (
-          <li key={a.label} className="flex items-center justify-between gap-3">
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="h-3 w-3 shrink-0 rounded-sm" style={{ background: a.color }} />
-              <span className="truncate">{a.label}</span>
-            </span>
-            <span className="shrink-0 text-xs text-muted-foreground">
-              <span className="font-semibold text-foreground">{a.pct}%</span> · {format(a.value)}
-            </span>
+
+      {/* Wybrany wycinek (albo suma) */}
+      <div className="rounded-xl bg-muted/50 px-3 py-2 text-center text-sm">
+        {sel ? (
+          <>
+            <span className="font-semibold">{sel.label}</span>
+            <span className="text-muted-foreground"> · </span>
+            <span className="font-semibold tabular-nums">{formatValue(kind, sel.value)}</span>
+            <span className="text-muted-foreground"> ({sel.pct}%)</span>
+          </>
+        ) : (
+          <span className="text-muted-foreground">
+            Razem: <span className="font-semibold text-foreground">{formatValue(kind, total)}</span> — dotknij wycinka
+          </span>
+        )}
+      </div>
+
+      <ul className="space-y-0.5 text-sm">
+        {arcs.map((a, i) => (
+          <li key={a.label}>
+            <button
+              type="button"
+              onClick={() => toggle(i)}
+              onMouseEnter={() => setActive(i)}
+              onMouseLeave={() => setActive(null)}
+              className={`flex w-full items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-left transition ${active === i ? "bg-muted" : "hover:bg-muted/60"}`}
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="h-3 w-3 shrink-0 rounded-sm" style={{ background: a.color }} />
+                <span className="break-words">{a.label}</span>
+              </span>
+              <span className="shrink-0 tabular-nums text-muted-foreground">
+                <span className="font-semibold text-foreground">{a.pct}%</span> · {formatValue(kind, a.value)}
+              </span>
+            </button>
           </li>
         ))}
       </ul>

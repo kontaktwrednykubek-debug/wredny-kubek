@@ -13,10 +13,12 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { formatPrice } from "@/lib/utils";
-import { Bars3D, Legend, Pie3D, SERIES_COLORS } from "./charts";
+import { Bars3D, Legend, Pie3D } from "./charts";
+import { SERIES_COLORS } from "./chartTheme";
 import {
   PAID_STATUSES,
   Tally,
+  MONTHS_PL,
   MONTHS_SHORT,
   WEEKDAYS_PL,
   bucketIndex,
@@ -146,6 +148,16 @@ export default async function StatystykiPage({
 
   // Wykres przychodu
   const buckets = bucketsFor(period, ref);
+  // Pełne nazwy słupków do dymka.
+  const WD_SHORT = ["nd", "pon", "wt", "śr", "czw", "pt", "sob"];
+  const bucketTips = buckets.map((b, i) => {
+    if (period === "dzien") return `${i}:00–${i}:59`;
+    if (period === "miesiac") {
+      const wd = new Date(Date.UTC(ref.y, ref.m - 1, i + 1)).getUTCDay();
+      return `${WD_SHORT[wd]}, ${i + 1} ${MONTHS_SHORT[ref.m - 1]} ${ref.y}`;
+    }
+    return `${MONTHS_PL[i]} ${ref.y}`;
+  });
   const series = buckets.map(() => 0);
   // Rankingi
   const byProduct = new Tally();
@@ -218,7 +230,7 @@ export default async function StatystykiPage({
   const prevName = period === "dzien" ? "poprzedni dzień" : period === "miesiac" ? "poprzedni miesiąc" : "poprzedni rok";
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h1 className="text-2xl font-bold">Statystyki sprzedaży</h1>
@@ -281,7 +293,7 @@ export default async function StatystykiPage({
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <Bars3D labels={buckets} series={[{ name: "Przychód", values: series }]} format={formatPrice} axisFormat={shortMoney} />
+          <Bars3D labels={buckets} tooltipLabels={bucketTips} series={[{ name: "Przychód", values: series }]} kind="money" />
         </CardContent>
       </Card>
 
@@ -293,13 +305,13 @@ export default async function StatystykiPage({
         </Card>
       ) : (
         <>
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-base">Udział kategorii w przychodzie</CardTitle>
               </CardHeader>
               <CardContent>
-                <Pie3D items={byCategory.top(50).map((r) => ({ label: r.label, value: r.revenue }))} format={formatPrice} />
+                <Pie3D items={byCategory.top(50).map((r) => ({ label: r.label, value: r.revenue }))} kind="money" />
               </CardContent>
             </Card>
             <Card>
@@ -307,12 +319,12 @@ export default async function StatystykiPage({
                 <CardTitle className="text-base">Najpopularniejsze kolory (sztuki)</CardTitle>
               </CardHeader>
               <CardContent>
-                <Pie3D items={byColor.top(50, "qty").map((r) => ({ label: r.label, value: r.qty }))} format={(n) => `${n} szt.`} />
+                <Pie3D items={byColor.top(50, "qty").map((r) => ({ label: r.label, value: r.qty }))} kind="units" />
               </CardContent>
             </Card>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
             <RankCard title="Najlepiej sprzedające się produkty" rows={byProduct.top(10)} />
             <RankCard title="Kategorie" rows={byCategory.top(10)} />
             <RankCard title="Kolory kubków" rows={byColor.top(10, "qty")} by="qty" />
@@ -328,13 +340,19 @@ export default async function StatystykiPage({
             />
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-base">Dni tygodnia (liczba zamówień)</CardTitle>
               </CardHeader>
               <CardContent>
-                <Bars3D labels={WEEKDAYS_PL} series={[{ name: "Zamówienia", values: weekday, color: SERIES_COLORS[2] }]} format={(n) => `${n} zam.`} axisFormat={(n) => String(Math.round(n))} height={220} />
+                <Bars3D
+                  labels={WEEKDAYS_PL}
+                  tooltipLabels={["Poniedziałek", "Wtorek", "Środa", "Czwartek", "Piątek", "Sobota", "Niedziela"]}
+                  series={[{ name: "Zamówienia", values: weekday, color: SERIES_COLORS[2] }]}
+                  kind="orders"
+                  height={220}
+                />
               </CardContent>
             </Card>
             <Card>
@@ -342,7 +360,13 @@ export default async function StatystykiPage({
                 <CardTitle className="text-base">Godziny zakupów (liczba zamówień)</CardTitle>
               </CardHeader>
               <CardContent>
-                <Bars3D labels={hours.map((_, i) => `${i}`)} series={[{ name: "Zamówienia", values: hours, color: SERIES_COLORS[1] }]} format={(n) => `${n} zam.`} axisFormat={(n) => String(Math.round(n))} height={220} />
+                <Bars3D
+                  labels={hours.map((_, i) => `${i}`)}
+                  tooltipLabels={hours.map((_, i) => `${i}:00–${i}:59`)}
+                  series={[{ name: "Zamówienia", values: hours, color: SERIES_COLORS[1] }]}
+                  kind="orders"
+                  height={220}
+                />
               </CardContent>
             </Card>
           </div>
@@ -358,7 +382,7 @@ export default async function StatystykiPage({
           </span>
         </CardHeader>
         <CardContent className="space-y-4">
-          <Bars3D labels={MONTHS_SHORT} series={yearSeries} format={formatPrice} axisFormat={shortMoney} height={300} />
+          <Bars3D labels={MONTHS_SHORT} tooltipLabels={MONTHS_PL} series={yearSeries} kind="money" height={300} />
           <div className="grid gap-2 sm:grid-cols-3">
             {years.map((y, i) => {
               const ch = i > 0 ? pctChange(yearTotals[i], yearTotals[i - 1]) : null;
@@ -382,12 +406,6 @@ export default async function StatystykiPage({
   );
 }
 
-/** Krótki zapis kwot na osi: 1 200 zł → „1,2 tys. zł”. */
-function shortMoney(grosze: number): string {
-  const zl = grosze / 100;
-  if (zl >= 1000) return `${(zl / 1000).toLocaleString("pl-PL", { maximumFractionDigits: 1 })} tys. zł`;
-  return `${Math.round(zl)} zł`;
-}
 
 // ─── Komponenty ─────────────────────────────────────────────────────────────
 
