@@ -1,3 +1,4 @@
+import { fetchPinnedSlugs, sortPinnedFirst } from "@/lib/pinned";
 import Link from "next/link";
 import { ReviewsLink } from "@/features/reviews/ReviewsLink";
 import { ShopSearch } from "./ShopSearch";
@@ -87,7 +88,7 @@ export async function ShopView({
 
   const { data: { user } } = await supabase.auth.getUser();
 
-  const [categoriesRes, allRangeRes, productsRes, wishlistRes] = await Promise.all([
+  const [categoriesRes, allRangeRes, productsRes, wishlistRes, pinnedSlugs] = await Promise.all([
     supabase
       .from("categories")
       .select("id, slug, name, description, long_description, image_url, parent_id, sort_order, is_visible, is_adult")
@@ -107,6 +108,7 @@ export async function ShopView({
     user
       ? supabase.from("wishlists").select("product_slug").eq("user_id", user.id)
       : Promise.resolve({ data: [] }),
+    fetchPinnedSlugs(supabase),
   ]);
 
   const savedSlugs = new Set((wishlistRes.data ?? []).map((w: { product_slug: string }) => w.product_slug));
@@ -123,7 +125,8 @@ export async function ShopView({
     if (isAdultCat(c) || isAdultCat(parent)) adultCatSlugs.add(c.slug);
   });
 
-  const allProducts = productsRes.data ?? [];
+  // Przypięte produkty zawsze na górze, nowości pod nimi.
+  const allProducts = sortPinnedFirst(productsRes.data ?? [], pinnedSlugs);
   // Zakres suwaka liczony z cen efektywnych (po obniżce) — inaczej produkt
   // przeceniony poniżej najtańszej ceny bazowej wypadałby poza domyślny filtr.
   const prices = (allRangeRes.data ?? []).map(

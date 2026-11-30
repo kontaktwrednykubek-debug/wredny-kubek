@@ -3,7 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Loader2, Plus, Star, Trash2, Upload, X } from "lucide-react";
+import { Loader2, Pin, Plus, Star, Trash2, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DesignVersionsEditor, type DesignVersion } from "./DesignVersionsEditor";
 
@@ -54,6 +54,7 @@ export type ProductInitial = {
   related_product_ids?: string[];
   tags?: string[];
   labels?: string[];
+  is_pinned?: boolean;
 };
 
 const BADGE_OPTIONS = [
@@ -111,6 +112,7 @@ export function ProductForm({
   const [tags, setTags] = React.useState<string[]>(initial?.tags ?? []);
   const [tagInput, setTagInput] = React.useState("");
   const [labels, setLabels] = React.useState<string[]>(initial?.labels ?? []);
+  const [isPinned, setIsPinned] = React.useState(initial?.is_pinned ?? false);
 
   function toggleLabel(value: string) {
     setLabels((prev) => prev.includes(value) ? prev.filter((l) => l !== value) : [...prev, value]);
@@ -400,6 +402,9 @@ export function ProductForm({
       relatedProductIds,
       tags,
       labels,
+      // Wysyłamy tylko przy zmianie — zapis produktu nie zależy od kolumny
+      // is_pinned, jeśli ktoś nie ruszał pinezki.
+      ...(isPinned !== (initial?.is_pinned ?? false) ? { isPinned } : {}),
     };
 
     setSubmitting(true);
@@ -1227,6 +1232,32 @@ export function ProductForm({
           {error}
         </p>
       )}
+
+      {/* Przypięcie na górze sklepu */}
+      <label
+        className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition sm:p-5 ${
+          isPinned
+            ? "border-sky-400 bg-sky-50 dark:border-sky-700 dark:bg-sky-950/30"
+            : "border-border bg-card hover:bg-muted/30"
+        }`}
+      >
+        <input
+          type="checkbox"
+          checked={isPinned}
+          onChange={(e) => setIsPinned(e.target.checked)}
+          className="mt-0.5 h-4 w-4 accent-sky-500"
+        />
+        <div>
+          <p className="flex items-center gap-1.5 text-sm font-medium">
+            <Pin className={`h-4 w-4 ${isPinned ? "fill-sky-500 text-sky-500" : ""}`} />
+            Przypnij na górze sklepu
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Przypięty produkt zawsze wyświetla się na samej górze listy w sklepie
+            (i w swoich kategoriach). Nowości pojawiają się pod przypiętymi.
+          </p>
+        </div>
+      </label>
 
       <div className="sticky bottom-0 -mx-4 flex justify-end gap-2 border-t border-border bg-background/95 px-4 py-3 backdrop-blur sm:relative sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0">
         <Button

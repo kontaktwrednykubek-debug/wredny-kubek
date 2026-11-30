@@ -72,6 +72,7 @@ const createSchema = z.object({
   relatedProductIds: z.array(z.string().uuid()).max(20).default([]),
   tags: z.array(z.string().max(50)).max(30).default([]),
   labels: z.array(z.string().max(50)).max(10).default([]),
+  isPinned: z.boolean().optional(),
 });
 
 async function requireAdmin() {
@@ -134,6 +135,7 @@ export async function POST(req: Request) {
       related_product_ids: p.relatedProductIds,
       tags: p.tags,
       labels: p.labels,
+      ...(p.isPinned ? { is_pinned: true, pinned_at: new Date().toISOString() } : {}),
     })
     .select("id, slug")
     .single();

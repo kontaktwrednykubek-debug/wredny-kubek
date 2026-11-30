@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/utils";
 import { ProductsAdminActions, ReindexButton } from "./ProductsAdminActions";
 import { thumbUrl } from "@/lib/images";
+import { fetchPinnedSlugs, sortPinnedFirst } from "@/lib/pinned";
 
 export const metadata = { title: "Produkty" };
 
@@ -14,12 +15,16 @@ export default async function AdminProductsPage({
   params: { adminSlug: string };
 }) {
   const supabase = createSupabaseServerClient();
-  const { data: products } = await supabase
+  const [{ data: rawProducts }, pinnedSlugs] = await Promise.all([
+    supabase
     .from("shop_products")
     .select(
       "id, slug, title, description, price_grosze, images, rating, reviews_count, is_published, is_featured",
     )
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false }),
+    fetchPinnedSlugs(supabase),
+  ]);
+  const products = sortPinnedFirst(rawProducts ?? [], pinnedSlugs);
 
   return (
     <div className="space-y-6">
@@ -95,6 +100,7 @@ export default async function AdminProductsPage({
                     slug={p.slug}
                     adminSlug={params.adminSlug}
                     isFeatured={p.is_featured ?? false}
+                    isPinned={pinnedSlugs.has(p.slug)}
                   />
                 </div>
               </article>

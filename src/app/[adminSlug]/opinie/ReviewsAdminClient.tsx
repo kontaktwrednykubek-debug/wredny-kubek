@@ -49,10 +49,16 @@ export function ReviewsAdminClient({ initialReviews }: { initialReviews: Review[
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, is_approved: approve }),
       });
-      if (!res.ok) throw new Error();
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        alert(`Nie udało się ${approve ? "zatwierdzić" : "cofnąć"} opinii: ${j.error ?? res.status}`);
+        return;
+      }
       setReviews((prev) =>
         prev.map((r) => (r.id === id ? { ...r, is_approved: approve } : r))
       );
+    } catch {
+      alert("Brak połączenia — spróbuj ponownie.");
     } finally {
       setLoading((prev) => ({ ...prev, [id]: false }));
     }
@@ -63,8 +69,14 @@ export function ReviewsAdminClient({ initialReviews }: { initialReviews: Review[
     setLoading((prev) => ({ ...prev, [id]: true }));
     try {
       const res = await fetch(`/api/admin/reviews?id=${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error();
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        alert(`Nie udało się usunąć opinii: ${j.error ?? res.status}`);
+        return;
+      }
       setReviews((prev) => prev.filter((r) => r.id !== id));
+    } catch {
+      alert("Brak połączenia — spróbuj ponownie.");
     } finally {
       setLoading((prev) => ({ ...prev, [id]: false }));
     }

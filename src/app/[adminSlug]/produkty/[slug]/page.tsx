@@ -21,6 +21,13 @@ export default async function EditProductPage({
 
   if (!data) notFound();
 
+  // Osobno, żeby edycja działała także przed wklejeniem migracji 0027.
+  const { data: pinRow } = await supabase
+    .from("shop_products")
+    .select("is_pinned")
+    .eq("slug", params.slug)
+    .maybeSingle();
+
   const initial: ProductInitial = {
     slug: data.slug,
     title: data.title,
@@ -44,6 +51,7 @@ export default async function EditProductPage({
     related_product_ids: (data.related_product_ids as string[]) ?? [],
     tags: (data.tags as string[]) ?? [],
     labels: (data.labels as string[] | null) ?? [],
+    is_pinned: Boolean((pinRow as { is_pinned?: boolean } | null)?.is_pinned),
   };
 
   return (

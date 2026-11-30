@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Pencil, Star, Trash2, Sparkles } from "lucide-react";
+import { Pencil, Pin, Star, Trash2, Sparkles } from "lucide-react";
 
 export function ReindexButton() {
   const [status, setStatus] = React.useState<"idle" | "loading" | "done" | "error">("idle");
@@ -51,15 +51,42 @@ export function ProductsAdminActions({
   slug,
   adminSlug,
   isFeatured,
+  isPinned,
 }: {
   slug: string;
   adminSlug: string;
   isFeatured: boolean;
+  isPinned: boolean;
 }) {
   const router = useRouter();
   const [pending, setPending] = React.useState(false);
   const [featured, setFeatured] = React.useState(isFeatured);
   const [featuredPending, setFeaturedPending] = React.useState(false);
+  const [pinned, setPinned] = React.useState(isPinned);
+  const [pinnedPending, setPinnedPending] = React.useState(false);
+
+  async function onTogglePinned(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    setPinnedPending(true);
+    try {
+      const next = !pinned;
+      const res = await fetch(`/api/admin/products/${slug}/pinned`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pinned: next }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.error ?? "Błąd");
+        return;
+      }
+      setPinned(next);
+      router.refresh();
+    } finally {
+      setPinnedPending(false);
+    }
+  }
 
   async function onDelete(e: React.MouseEvent) {
     e.preventDefault();
@@ -121,6 +148,19 @@ export function ProductsAdminActions({
             className={`h-3.5 w-3.5 ${featured ? "fill-amber-500" : ""}`}
           />
           {featured ? "Polecane" : "Poleć"}
+        </button>
+        <button
+          onClick={onTogglePinned}
+          disabled={pinnedPending}
+          title={pinned ? "Odepnij z góry sklepu" : "Przypnij na górze sklepu"}
+          className={`inline-flex items-center gap-1 text-xs transition disabled:opacity-50 ${
+            pinned
+              ? "text-sky-500 hover:text-sky-400"
+              : "text-muted-foreground hover:text-sky-500"
+          }`}
+        >
+          <Pin className={`h-3.5 w-3.5 ${pinned ? "fill-sky-500" : ""}`} />
+          {pinned ? "Przypięty" : "Przypnij"}
         </button>
       </div>
       <button

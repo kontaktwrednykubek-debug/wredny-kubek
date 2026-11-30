@@ -126,6 +126,7 @@ const updateSchema = z.object({
   relatedProductIds: z.array(z.string().uuid()).max(20).optional(),
   tags: z.array(z.string().max(50)).max(30).optional(),
   labels: z.array(z.string().max(50)).max(10).optional(),
+  isPinned: z.boolean().optional(),
 });
 
 /**
@@ -176,6 +177,10 @@ export async function PATCH(
   if (p.relatedProductIds !== undefined) update.related_product_ids = p.relatedProductIds;
   if (p.tags !== undefined) update.tags = p.tags;
   if (p.labels !== undefined) update.labels = p.labels;
+  if (p.isPinned !== undefined) {
+    update.is_pinned = p.isPinned;
+    update.pinned_at = p.isPinned ? new Date().toISOString() : null;
+  }
 
   // Re-generate embedding when searchable text fields change
   if (p.title || p.description || p.body || p.categories) {
