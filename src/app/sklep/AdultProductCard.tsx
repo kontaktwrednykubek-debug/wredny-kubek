@@ -36,7 +36,7 @@ export function AdultProductCard({
       <button
         type="button"
         onClick={() => setShowModal(true)}
-        className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card text-left transition hover:border-amber-500 hover:shadow-md"
+        className="group flex min-w-0 flex-col overflow-hidden rounded-xl sm:rounded-2xl border border-border bg-card text-left transition hover:border-amber-500 hover:shadow-md"
       >
         <div className="relative aspect-square overflow-hidden bg-muted">
           {cover ? (
@@ -52,15 +52,15 @@ export function AdultProductCard({
           {/* Nakładka przyciemniająca + znak 18+ */}
           <div className="absolute inset-0 bg-black/30" />
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-black/40 backdrop-blur-sm">
-              <Lock className="h-7 w-7" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-black/40 backdrop-blur-sm sm:h-14 sm:w-14">
+              <Lock className="h-5 w-5 sm:h-7 sm:w-7" />
             </div>
-            <span className="text-2xl font-extrabold drop-shadow">18+</span>
+            <span className="text-xl font-extrabold drop-shadow sm:text-2xl">18+</span>
           </div>
         </div>
-        <div className="p-4">
-          <p className="font-semibold">Treści dla dorosłych</p>
-          <p className="mt-1 text-sm text-muted-foreground">
+        <div className="p-2.5 sm:p-4">
+          <p className="text-sm font-semibold leading-snug sm:text-base">Treści dla dorosłych</p>
+          <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
             Kliknij i potwierdź wiek, aby zobaczyć ten produkt.
           </p>
         </div>

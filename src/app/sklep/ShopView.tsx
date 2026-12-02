@@ -263,7 +263,7 @@ export async function ShopView({
                   Znaleziono {products.length} produkt
                   {products.length === 1 ? "" : products.length < 5 ? "y" : "ów"}
                 </p>
-                <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3">
+                <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:gap-5 lg:grid-cols-2 xl:grid-cols-3">
                   {products.map((p) => {
                     const cover = (p.images as string[])?.[0];
                     const pct = salePercent(
@@ -277,7 +277,7 @@ export async function ShopView({
                       <Link
                         key={p.slug as string}
                         href={`/sklep/${p.slug}`}
-                        className="group overflow-hidden rounded-2xl border border-border bg-card transition hover:border-primary hover:shadow-md"
+                        className="group min-w-0 overflow-hidden rounded-xl border border-border bg-card transition hover:border-primary hover:shadow-md sm:rounded-2xl"
                       >
                         <div className="relative aspect-square bg-muted group/card">
                           {cover ? (
@@ -286,7 +286,7 @@ export async function ShopView({
                               alt={p.title as string}
                               fill
                               className="object-cover transition group-hover:scale-105"
-                              sizes="(min-width: 1280px) 25vw, (min-width: 640px) 50vw, 100vw"
+                              sizes="(min-width: 1280px) 25vw, 50vw"
                               unoptimized
                             />
                           ) : (
@@ -298,25 +298,28 @@ export async function ShopView({
                             <WishlistButton slug={p.slug as string} initialSaved={savedSlugs.has(p.slug as string)} />
                           </div>
                           {pct != null && (
-                            <SaleBadge percent={pct} className="absolute left-2 top-2" />
+                            <SaleBadge
+                              percent={pct}
+                              className="absolute left-1.5 top-1.5 origin-top-left scale-75 sm:left-2 sm:top-2 sm:scale-100"
+                            />
                           )}
                         </div>
-                        <div className="p-4">
-                          <p className="line-clamp-2 font-semibold">
+                        <div className="p-2.5 sm:p-4">
+                          <p className="line-clamp-2 text-sm font-semibold leading-snug sm:text-base">
                             {p.title}
                           </p>
-                          <div className="mt-2 flex items-start justify-between">
+                          <div className="mt-1.5 flex items-start justify-between sm:mt-2">
                             {pct != null ? (
                               <span className="flex flex-col">
                                 <span className="text-xs text-muted-foreground line-through">
                                   {formatPrice(p.price_grosze as number)}
                                 </span>
-                                <span className="text-lg font-bold text-rose-600">
+                                <span className="text-base font-bold text-rose-600 sm:text-lg">
                                   {formatPrice(p.sale_price_grosze as number)}
                                 </span>
                               </span>
                             ) : (
-                              <span className="text-lg font-bold text-primary">
+                              <span className="text-base font-bold text-primary sm:text-lg">
                                 {priceLabel(p.price_grosze as number, p.variants)}
                               </span>
                             )}
