@@ -143,7 +143,6 @@ export function CheckoutClient({
   // Wredny Boks ma wysyłkę wliczoną w cenę (osobna paczka) — dostawę liczymy
   // tylko z pozostałych produktów. Same boksy = dostawa 0 zł.
   const shippable = shippableItems(items);
-  const hasBox = shippable.length < items.length;
   const onlyBoxes = items.length > 0 && shippable.length === 0;
   const shippableTotal = cartTotalGr(shippable);
   const totalQty = shippable.reduce((s, i) => s + i.quantity, 0);
@@ -986,16 +985,6 @@ export function CheckoutClient({
                 {isFreeShippingThreshold ? "Darmowa dostawa (próg kwoty)" : "Dostawa po rabacie"}
               </span>
               <span className="font-semibold text-emerald-600">Gratis</span>
-            </div>
-          )}
-          {hasBox && (
-            <div className="rounded-lg border border-fuchsia-300 bg-fuchsia-50 px-3 py-2 text-xs dark:border-fuchsia-800 dark:bg-fuchsia-950/30">
-              <span className="font-semibold">Wredny Boks — wysyłka wliczona w cenę.</span>{" "}
-              <span className="text-muted-foreground">
-                {onlyBoxes
-                  ? "Boks wysyłamy raz w miesiącu."
-                  : "Boks wysyłamy osobno, raz w miesiącu. Dostawa powyżej dotyczy pozostałych produktów (osobna paczka)."}
-              </span>
             </div>
           )}
           {!isFreeShipping && !onlyBoxes && method?.freeShippingThresholdGrosze != null && (
