@@ -403,7 +403,9 @@ export function CartClient() {
           )}
           <div className="mt-1 flex justify-between text-sm">
             <span>Dostawa</span>
-            <span className="text-muted-foreground">na następnym kroku</span>
+            <span className="text-muted-foreground">
+              {items.length > 0 && items.every((i) => i.isBox) ? "Gratis (Wredny Boks)" : "na następnym kroku"}
+            </span>
           </div>
           <div className="mt-4 flex justify-between border-t border-border pt-4 text-lg font-bold">
             <span>Razem</span>

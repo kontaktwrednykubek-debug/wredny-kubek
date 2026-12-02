@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Truck } from "lucide-react";
-import { useCart, cartTotalGr } from "@/features/cart/useCart";
+import { useCart, cartTotalGr, shippableItems } from "@/features/cart/useCart";
 import { formatPrice } from "@/lib/utils";
 
 // Próg pobierany raz na wizytę i współdzielony przez wszystkie instancje paska.
@@ -40,9 +40,12 @@ export function FreeShippingProgress({ className = "" }: { className?: string })
     void loadThreshold().then(setThreshold);
   }, []);
 
-  if (!mounted || threshold == null || items.length === 0) return null;
+  // Wredny Boks ma wysyłkę wliczoną — nie liczy się do progu, a same boksy
+  // w ogóle nie potrzebują paska (dostawa i tak 0 zł).
+  const shippable = shippableItems(items);
+  if (!mounted || threshold == null || shippable.length === 0) return null;
 
-  const total = cartTotalGr(items);
+  const total = cartTotalGr(shippable);
   const missing = threshold - total;
   const reached = missing <= 0;
   const percent = Math.min(100, Math.round((total / threshold) * 100));

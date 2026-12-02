@@ -198,7 +198,33 @@ export async function POST(req: Request) {
     }
   }
 
-  const totalQty = items.reduce((s, it) => s + it.quantity, 0);
+  // WREDNY BOKS: wysyłka boksa jest wliczona w jego cenę i idzie osobną paczką.
+  // Dostawę liczymy tylko z pozostałych produktów — tak, jakby boksa nie było
+  // w koszyku. Sam boks (lub same boksy) = dostawa 0 zł. Flagę is_box bierzemy
+  // z bazy, nie od klienta.
+  const shopSlugs = [
+    ...new Set(
+      items
+        .filter((it) => it.productId.startsWith("shop:"))
+        .map((it) => it.productId.slice("shop:".length)),
+    ),
+  ];
+  const boxSlugs = new Set<string>();
+  if (shopSlugs.length) {
+    const { data: boxRows } = await stockService
+      .from("shop_products")
+      .select("slug, is_box")
+      .in("slug", shopSlugs);
+    for (const r of (boxRows as { slug: string; is_box?: boolean }[] | null) ?? []) {
+      if (r.is_box) boxSlugs.add(r.slug);
+    }
+  }
+  const isBoxItem = (it: (typeof items)[number]) =>
+    it.productId.startsWith("shop:") && boxSlugs.has(it.productId.slice("shop:".length));
+  const shippableItems = items.filter((it) => !isBoxItem(it));
+  const onlyBoxes = shippableItems.length === 0;
+
+  const totalQty = shippableItems.reduce((s, it) => s + it.quantity, 0);
 
   let shippingMethodName: string;
   let shippingPriceGr: number;
@@ -262,13 +288,16 @@ export async function POST(req: Request) {
     // Próg darmowej dostawy (tylko krajowa) — liczony od sumy produktów przed
     // rabatem, tak samo jak w CheckoutClient i w pasku postępu w koszyku.
     const threshold = methodRow.free_shipping_threshold_grosze as number | null;
-    const itemsTotalForThreshold = items.reduce((s, it) => s + it.unitPriceGr * it.quantity, 0);
+    const itemsTotalForThreshold = shippableItems.reduce((s, it) => s + it.unitPriceGr * it.quantity, 0);
     if (threshold != null && itemsTotalForThreshold >= threshold) price = 0;
     shippingMethodName = methodRow.name;
     shippingPriceGr = price;
     shippingCarrier = (methodRow.carrier as string | null) ?? null;
     requiresParcel = Boolean(methodRow.requires_parcel_code);
   }
+
+  // Same boksy → dostawa wliczona w cenę.
+  if (onlyBoxes) shippingPriceGr = 0;
 
   if (requiresParcel && !shipping.parcelCode?.trim()) {
     return NextResponse.json(

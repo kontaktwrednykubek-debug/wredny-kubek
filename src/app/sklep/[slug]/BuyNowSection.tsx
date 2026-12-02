@@ -60,6 +60,7 @@ export function BuyNowSection({
   designs = [],
   baseStock = null,
   promoCode = null,
+  isBox = false,
 }: {
   slug: string;
   title: string;
@@ -71,6 +72,8 @@ export function BuyNowSection({
   designs?: DesignVersion[];
   baseStock?: number | null;
   promoCode?: PromoCodePrice | null;
+  /** Wredny Boks — wysyłka wliczona w cenę (osobna przesyłka). */
+  isBox?: boolean;
 }) {
   const router = useRouter();
   const add = useCart((state) => state.add);
@@ -233,6 +236,7 @@ export function BuyNowSection({
           : undefined,
       // Produkt bez wariantów kolorów — brak koloru jest poprawny, koszyk go nie usuwa.
       variantOptional: !hasColorVariants,
+      isBox: isBox || undefined,
     });
     if (redirect) router.push("/koszyk");
     else {
@@ -254,6 +258,18 @@ export function BuyNowSection({
 
   return (
     <div className="space-y-4">
+      {isBox && (
+        <div className="flex items-start gap-2.5 rounded-xl border border-fuchsia-300 bg-fuchsia-50 px-3.5 py-3 text-sm dark:border-fuchsia-800 dark:bg-fuchsia-950/30">
+          <Package className="mt-0.5 h-4 w-4 shrink-0 text-fuchsia-600" />
+          <p>
+            <span className="font-semibold">Wredny Boks — darmowa wysyłka.</span>{" "}
+            <span className="text-muted-foreground">
+              Dostawa jest wliczona w cenę. Boks wysyłamy osobno, raz w miesiącu —
+              inne produkty z tego samego zamówienia idą osobną paczką z normalną dostawą.
+            </span>
+          </p>
+        </div>
+      )}
       {/* Wersja graficzna — zdjęcie profilowe jako kafelek, przełącza galerię */}
       {designs.length > 0 && (
         <div>

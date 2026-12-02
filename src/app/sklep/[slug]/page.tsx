@@ -116,6 +116,14 @@ export default async function ProductDetailsPage({
 
   if (!product) notFound();
 
+  // Osobno, żeby strona działała także przed wklejeniem migracji 0028.
+  const { data: boxRow } = await supabase
+    .from("shop_products")
+    .select("is_box")
+    .eq("slug", params.slug)
+    .maybeSingle();
+  const isBox = Boolean((boxRow as { is_box?: boolean } | null)?.is_box);
+
   // Bramka 18+: jeśli produkt należy do JAKIEJKOLWIEK kategorii dla dorosłych
   // (flaga is_adult lub nazwa/slug 18/wulgar/doros) — pokaż klauzulę wieku.
   const prodCats =
@@ -275,6 +283,7 @@ export default async function ProductDetailsPage({
                 variantStockMap={variantStockMap}
                 baseStock={baseStock}
                 promoCode={promoCode}
+                isBox={isBox}
               />
             </React.Suspense>
           )}

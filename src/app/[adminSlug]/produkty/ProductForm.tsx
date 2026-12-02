@@ -3,7 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Loader2, Pin, Plus, Star, Trash2, Upload, X } from "lucide-react";
+import { Loader2, Package, Pin, Plus, Star, Trash2, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DesignVersionsEditor, type DesignVersion } from "./DesignVersionsEditor";
 
@@ -55,6 +55,8 @@ export type ProductInitial = {
   tags?: string[];
   labels?: string[];
   is_pinned?: boolean;
+  /** Wredny Boks — wysyłka wliczona w cenę (osobna przesyłka). */
+  is_box?: boolean;
 };
 
 const BADGE_OPTIONS = [
@@ -113,6 +115,7 @@ export function ProductForm({
   const [tagInput, setTagInput] = React.useState("");
   const [labels, setLabels] = React.useState<string[]>(initial?.labels ?? []);
   const [isPinned, setIsPinned] = React.useState(initial?.is_pinned ?? false);
+  const [isBox, setIsBox] = React.useState(initial?.is_box ?? false);
 
   function toggleLabel(value: string) {
     setLabels((prev) => prev.includes(value) ? prev.filter((l) => l !== value) : [...prev, value]);
@@ -405,6 +408,7 @@ export function ProductForm({
       // Wysyłamy tylko przy zmianie — zapis produktu nie zależy od kolumny
       // is_pinned, jeśli ktoś nie ruszał pinezki.
       ...(isPinned !== (initial?.is_pinned ?? false) ? { isPinned } : {}),
+      ...(isBox !== (initial?.is_box ?? false) ? { isBox } : {}),
     };
 
     setSubmitting(true);
@@ -1255,6 +1259,33 @@ export function ProductForm({
           <p className="text-xs text-muted-foreground">
             Przypięty produkt zawsze wyświetla się na samej górze listy w sklepie
             (i w swoich kategoriach). Nowości pojawiają się pod przypiętymi.
+          </p>
+        </div>
+      </label>
+
+      {/* Wredny Boks — darmowa wysyłka wliczona w cenę */}
+      <label
+        className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition sm:p-5 ${
+          isBox
+            ? "border-fuchsia-400 bg-fuchsia-50 dark:border-fuchsia-700 dark:bg-fuchsia-950/30"
+            : "border-border bg-card hover:bg-muted/30"
+        }`}
+      >
+        <input
+          type="checkbox"
+          checked={isBox}
+          onChange={(e) => setIsBox(e.target.checked)}
+          className="mt-0.5 h-4 w-4 accent-fuchsia-500"
+        />
+        <div>
+          <p className="flex items-center gap-1.5 text-sm font-medium">
+            <Package className={`h-4 w-4 ${isBox ? "text-fuchsia-500" : ""}`} />
+            Wredny Boks (darmowa wysyłka)
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Wysyłka jest wliczona w cenę boksa. Gdy ktoś kupi same boksy — dostawa
+            0 zł. Gdy doda też inne produkty, dostawę liczymy tylko za nie (boks idzie
+            osobną przesyłką).
           </p>
         </div>
       </label>

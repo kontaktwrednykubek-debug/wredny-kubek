@@ -127,6 +127,7 @@ const updateSchema = z.object({
   tags: z.array(z.string().max(50)).max(30).optional(),
   labels: z.array(z.string().max(50)).max(10).optional(),
   isPinned: z.boolean().optional(),
+  isBox: z.boolean().optional(),
 });
 
 /**
@@ -181,6 +182,7 @@ export async function PATCH(
     update.is_pinned = p.isPinned;
     update.pinned_at = p.isPinned ? new Date().toISOString() : null;
   }
+  if (p.isBox !== undefined) update.is_box = p.isBox;
 
   // Re-generate embedding when searchable text fields change
   if (p.title || p.description || p.body || p.categories) {
@@ -209,7 +211,10 @@ export async function PATCH(
     .single();
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    const hint = /is_box/.test(error.message)
+      ? "Brak kolumny is_box w bazie — wklej migrację 0028_wredny_box.sql w SQL Editorze Supabase."
+      : error.message;
+    return NextResponse.json({ error: hint }, { status: 500 });
   }
 
   // Sync variant_stock JSONB -> product_variants table (single source of truth for RPC)

@@ -24,6 +24,7 @@ export function ProductPageClient({
   variantStockMap: initialStockMap,
   baseStock,
   promoCode = null,
+  isBox = false,
 }: {
   slug: string;
   title: string;
@@ -35,6 +36,7 @@ export function ProductPageClient({
   variantStockMap: Record<string, number>;
   baseStock?: number | null;
   promoCode?: PromoCodePrice | null;
+  isBox?: boolean;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -101,6 +103,7 @@ export function ProductPageClient({
       designs={variants.designs ?? []}
       baseStock={baseStock}
       promoCode={promoCode}
+      isBox={isBox}
     />
   );
 }

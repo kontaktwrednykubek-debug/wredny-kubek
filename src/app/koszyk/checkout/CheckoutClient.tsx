@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, Check, Gift, Loader2, Tag, Truck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useCart, cartTotalGr, isMissingRequiredVariant } from "@/features/cart/useCart";
+import { useCart, cartTotalGr, isMissingRequiredVariant, shippableItems } from "@/features/cart/useCart";
 import { formatPrice } from "@/lib/utils";
 import type { DiscountType } from "@/lib/discount/types";
 import { isValidPhone } from "@/lib/phone";
@@ -140,7 +140,13 @@ export function CheckoutClient({
   };
 
   const itemsTotal = cartTotalGr(items);
-  const totalQty = items.reduce((s, i) => s + i.quantity, 0);
+  // Wredny Boks ma wysyłkę wliczoną w cenę (osobna paczka) — dostawę liczymy
+  // tylko z pozostałych produktów. Same boksy = dostawa 0 zł.
+  const shippable = shippableItems(items);
+  const hasBox = shippable.length < items.length;
+  const onlyBoxes = items.length > 0 && shippable.length === 0;
+  const shippableTotal = cartTotalGr(shippable);
+  const totalQty = shippable.reduce((s, i) => s + i.quantity, 0);
 
   // Aktualnie wybrana metoda zagraniczna (gdy dotyczy)
   const intlMethod = isInternational
@@ -148,15 +154,18 @@ export function CheckoutClient({
     : null;
 
   const method = isInternational ? undefined : methods.find((m) => m.code === shippingMethod);
-  const shippingPrice = isInternational
-    ? calcCountryMethodPrice(intlMethod, totalQty)
-    : calcShippingPrice(method, totalQty);
+  const shippingPrice = onlyBoxes
+    ? 0
+    : isInternational
+      ? calcCountryMethodPrice(intlMethod, totalQty)
+      : calcShippingPrice(method, totalQty);
   const isFreeShippingDiscount = discount?.type === "free_shipping";
   // Próg darmowej dostawy obowiązuje tylko dla dostawy krajowej.
   const isFreeShippingThreshold =
     !isInternational &&
+    !onlyBoxes &&
     method?.freeShippingThresholdGrosze != null &&
-    itemsTotal >= method.freeShippingThresholdGrosze;
+    shippableTotal >= method.freeShippingThresholdGrosze;
   const isFreeShipping = isFreeShippingDiscount || isFreeShippingThreshold;
   const effectiveShipping = isFreeShipping ? 0 : shippingPrice;
   const discountGrosze = isFreeShipping ? 0 : (discount?.grosze ?? 0);
@@ -708,7 +717,7 @@ export function CheckoutClient({
                           </div>
                         </div>
                         <span className="shrink-0 text-sm font-bold text-primary">
-                          {(m.freeShippingThresholdGrosze != null && itemsTotal >= m.freeShippingThresholdGrosze) || calcShippingPrice(m, totalQty) === 0
+                          {onlyBoxes || (m.freeShippingThresholdGrosze != null && shippableTotal >= m.freeShippingThresholdGrosze) || calcShippingPrice(m, totalQty) === 0
                             ? "Gratis"
                             : formatPrice(calcShippingPrice(m, totalQty))}
                         </span>
@@ -755,7 +764,7 @@ export function CheckoutClient({
                           </div>
                         </div>
                         <span className="shrink-0 text-sm font-bold text-primary">
-                          {calcCountryMethodPrice(m, totalQty) === 0
+                          {onlyBoxes || calcCountryMethodPrice(m, totalQty) === 0
                             ? "Gratis"
                             : formatPrice(calcCountryMethodPrice(m, totalQty))}
                         </span>
@@ -979,10 +988,20 @@ export function CheckoutClient({
               <span className="font-semibold text-emerald-600">Gratis</span>
             </div>
           )}
-          {!isFreeShipping && method?.freeShippingThresholdGrosze != null && (
+          {hasBox && (
+            <div className="rounded-lg border border-fuchsia-300 bg-fuchsia-50 px-3 py-2 text-xs dark:border-fuchsia-800 dark:bg-fuchsia-950/30">
+              <span className="font-semibold">Wredny Boks — wysyłka wliczona w cenę.</span>{" "}
+              <span className="text-muted-foreground">
+                {onlyBoxes
+                  ? "Boks wysyłamy raz w miesiącu."
+                  : "Boks wysyłamy osobno, raz w miesiącu. Dostawa powyżej dotyczy pozostałych produktów (osobna paczka)."}
+              </span>
+            </div>
+          )}
+          {!isFreeShipping && !onlyBoxes && method?.freeShippingThresholdGrosze != null && (
             <div className="rounded-lg bg-primary/5 border border-primary/20 px-3 py-2 text-xs text-muted-foreground">
               <span className="font-medium text-primary">
-                Jeszcze {formatPrice(method.freeShippingThresholdGrosze - itemsTotal)}
+                Jeszcze {formatPrice(method.freeShippingThresholdGrosze - shippableTotal)}
               </span>{" "}
               do darmowej dostawy!
             </div>

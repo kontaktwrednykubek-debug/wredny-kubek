@@ -73,6 +73,7 @@ const createSchema = z.object({
   tags: z.array(z.string().max(50)).max(30).default([]),
   labels: z.array(z.string().max(50)).max(10).default([]),
   isPinned: z.boolean().optional(),
+  isBox: z.boolean().optional(),
 });
 
 async function requireAdmin() {
@@ -136,12 +137,16 @@ export async function POST(req: Request) {
       tags: p.tags,
       labels: p.labels,
       ...(p.isPinned ? { is_pinned: true, pinned_at: new Date().toISOString() } : {}),
+      ...(p.isBox ? { is_box: true } : {}),
     })
     .select("id, slug")
     .single();
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    const hint = /is_box/.test(error.message)
+      ? "Brak kolumny is_box w bazie — wklej migrację 0028_wredny_box.sql w SQL Editorze Supabase."
+      : error.message;
+    return NextResponse.json({ error: hint }, { status: 500 });
   }
   return NextResponse.json({ product: data });
 }

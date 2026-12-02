@@ -25,7 +25,14 @@ export type CartItem = {
   promoId?: string;
   /** Produkt sklepowy NIE ma wariantów kolorów — brak koloru jest poprawny. */
   variantOptional?: boolean;
+  /** Wredny Boks — wysyłka wliczona w cenę, nie liczy się do dostawy. */
+  isBox?: boolean;
 };
+
+/** Pozycje, za które liczymy dostawę (bez Wrednych Boksów). */
+export function shippableItems(items: CartItem[]): CartItem[] {
+  return items.filter((i) => !i.isBox);
+}
 
 /**
  * Czy pozycja sklepowa wymaga wariantu koloru, którego brakuje.
@@ -74,10 +81,12 @@ function syncGratis(items: CartItem[], promo: Promotion | null): CartItem[] {
   if (!promo || !promo.active) return paid;
 
   // Kubek w ciemno (upsell) NIE liczy się do promocji "kup X gratis"
-  const eligible = paid.filter((i) => i.productId !== MYSTERY_MUG_ID);
+  // Wredny Boks też nie — to osobny pakiet z wliczoną wysyłką.
+  const eligible = paid.filter((i) => i.productId !== MYSTERY_MUG_ID && !i.isBox);
 
   // Liczymy ŁĄCZNĄ ilość wszystkich płatnych sztuk (nie per-produkt)
   const totalQty = eligible.reduce((s, i) => s + i.quantity, 0);
+  if (eligible.length === 0) return paid;
   const gratisCount = Math.floor(totalQty / promo.buy_qty) * promo.get_qty;
 
   if (gratisCount <= 0) return paid;
