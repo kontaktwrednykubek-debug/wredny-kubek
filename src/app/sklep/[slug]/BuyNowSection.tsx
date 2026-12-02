@@ -259,16 +259,10 @@ export function BuyNowSection({
   return (
     <div className="space-y-4">
       {isBox && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-fuchsia-300 bg-fuchsia-50 px-3.5 py-3 text-sm dark:border-fuchsia-800 dark:bg-fuchsia-950/30">
-          <Package className="mt-0.5 h-4 w-4 shrink-0 text-fuchsia-600" />
-          <p>
-            <span className="font-semibold">Wredny Boks — darmowa wysyłka.</span>{" "}
-            <span className="text-muted-foreground">
-              Dostawa jest wliczona w cenę. Boks wysyłamy osobno, raz w miesiącu —
-              inne produkty z tego samego zamówienia idą osobną paczką z normalną dostawą.
-            </span>
-          </p>
-        </div>
+        <p className="flex items-center gap-2 text-sm font-semibold text-emerald-600">
+          <Package className="h-4 w-4 shrink-0" />
+          Darmowa wysyłka
+        </p>
       )}
       {/* Wersja graficzna — zdjęcie profilowe jako kafelek, przełącza galerię */}
       {designs.length > 0 && (

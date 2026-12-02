@@ -57,14 +57,14 @@ export default async function WishlistPage() {
           </Link>
         </div>
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 md:grid-cols-3">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:gap-5 md:grid-cols-3">
           {products.map((p) => {
             const cover = (p.images as string[])?.[0];
             return (
               <Link
                 key={p.slug as string}
                 href={`/sklep/${p.slug}`}
-                className="group relative overflow-hidden rounded-2xl border border-border bg-card transition hover:border-primary hover:shadow-md"
+                className="group relative min-w-0 overflow-hidden rounded-xl sm:rounded-2xl border border-border bg-card transition hover:border-primary hover:shadow-md"
               >
                 <div className="relative aspect-square bg-muted">
                   {cover ? (
@@ -73,7 +73,7 @@ export default async function WishlistPage() {
                       alt={p.title as string}
                       fill
                       className="object-cover transition group-hover:scale-105"
-                      sizes="(min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw"
+                      sizes="(min-width: 768px) 33vw, 50vw"
                       unoptimized
                     />
                   ) : (
@@ -85,10 +85,10 @@ export default async function WishlistPage() {
                     <WishlistButton slug={p.slug as string} initialSaved />
                   </div>
                 </div>
-                <div className="p-4">
-                  <p className="line-clamp-2 font-semibold">{p.title}</p>
-                  <div className="mt-2 flex items-center justify-between">
-                    <span className="text-lg font-bold text-primary">
+                <div className="p-2.5 sm:p-4">
+                  <p className="line-clamp-2 text-sm font-semibold leading-snug sm:text-base">{p.title}</p>
+                  <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 sm:mt-2">
+                    <span className="text-base font-bold text-primary sm:text-lg">
                       {formatPrice(p.price_grosze as number)}
                     </span>
                     <span className="flex items-center gap-1 text-xs text-muted-foreground">
