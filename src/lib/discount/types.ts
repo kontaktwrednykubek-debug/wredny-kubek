@@ -74,4 +74,6 @@ export interface DiscountValidationResult {
    * produkty). null/brak = rabat od całego koszyka.
    */
   eligibleProductIds?: string[] | null;
+  /** W koszyku jest Wredny Boks — rabat go nie obejmuje. */
+  boxExcluded?: boolean;
 }

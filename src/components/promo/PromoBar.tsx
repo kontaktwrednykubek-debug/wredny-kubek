@@ -14,8 +14,7 @@ export function PromoBar() {
 
   const pathname = usePathname();
 
-  // Pobieramy przy każdej zmianie strony, żeby zmiany z panelu były widoczne od razu.
-  React.useEffect(() => {
+  const load = React.useCallback(() => {
     fetch("/api/promo-bar", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
@@ -23,7 +22,18 @@ export function PromoBar() {
         setHidden(false);
       })
       .catch(() => {});
-  }, [pathname]);
+  }, []);
+
+  // Pobieramy przy każdej zmianie strony, żeby zmiany z panelu były widoczne od razu.
+  React.useEffect(() => {
+    load();
+  }, [pathname, load]);
+
+  // Zapis w panelu (Pasek / Promocje) — odśwież pasek bez przeładowania strony.
+  React.useEffect(() => {
+    window.addEventListener("promo-bar:updated", load);
+    return () => window.removeEventListener("promo-bar:updated", load);
+  }, [load]);
 
   if (!bar || hidden) return null;
 

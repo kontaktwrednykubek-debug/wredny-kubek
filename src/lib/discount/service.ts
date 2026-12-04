@@ -75,6 +75,29 @@ export async function validateDiscountCode(params: {
     };
   }
 
+  // WREDNY BOKS nie jest objęty żadnymi kodami rabatowymi (ma tylko wliczoną
+  // darmową wysyłkę). Rabat liczymy wyłącznie od pozostałych produktów.
+  const boxSlugs = await boxSlugsIn(params.supabase, params.items);
+  const boxExcluded = boxSlugs.size > 0;
+  if (boxExcluded) {
+    const isBox = (it: DiscountCartItem) => boxSlugs.has(slugFromProductId(it.productId));
+    const boxTotal = (params.items ?? [])
+      .filter(isBox)
+      .reduce((s, it) => s + it.unitPriceGr * it.quantity, 0);
+    params = {
+      ...params,
+      items: (params.items ?? []).filter((it) => !isBox(it)),
+      itemsTotalGrosze: Math.max(0, params.itemsTotalGrosze - boxTotal),
+    };
+    if ((params.items ?? []).length === 0) {
+      return {
+        valid: false,
+        error: "Wredny Boks nie jest objęty kodami rabatowymi — ma już darmową wysyłkę.",
+        discountGrosze: 0,
+      };
+    }
+  }
+
   if (dc.min_order_grosze && params.itemsTotalGrosze < dc.min_order_grosze) {
     const minPln = (dc.min_order_grosze / 100).toFixed(2);
     return {
@@ -115,7 +138,13 @@ export async function validateDiscountCode(params: {
   }
 
   // Kod przypięty do promocji z wybranymi produktami działa tylko na te produkty.
-  const eligibleSlugs = await promoRestrictedSlugs(params.supabase, dc.code);
+  const promoSlugs = await promoRestrictedSlugs(params.supabase, dc.code);
+  // Gdy w koszyku jest boks, oznaczamy pozycje objęte rabatem (wszystko poza boksem).
+  const eligibleSlugs =
+    promoSlugs ??
+    (boxExcluded
+      ? new Set((params.items ?? []).map((it) => slugFromProductId(it.productId)))
+      : null);
   let itemsForDiscount = params.items;
   let totalForDiscount = params.itemsTotalGrosze;
   if (eligibleSlugs) {
@@ -166,7 +195,31 @@ export async function validateDiscountCode(params: {
           ),
         )
       : null,
+    boxExcluded,
   };
+}
+
+/** Slugi Wrednych Boksów (shop_products.is_box) spośród pozycji koszyka. */
+async function boxSlugsIn(
+  supabase: SupabaseClient,
+  items: DiscountCartItem[] | undefined,
+): Promise<Set<string>> {
+  const slugs = Array.from(
+    new Set(
+      (items ?? [])
+        .filter((it) => it.productId?.startsWith("shop:"))
+        .map((it) => slugFromProductId(it.productId)),
+    ),
+  );
+  if (!slugs.length) return new Set();
+  const { data, error } = await supabase
+    .from("shop_products")
+    .select("slug, is_box")
+    .in("slug", slugs);
+  if (error || !data) return new Set();
+  return new Set(
+    (data as { slug: string; is_box?: boolean }[]).filter((r) => r.is_box).map((r) => r.slug),
+  );
 }
 
 /**
@@ -178,9 +231,14 @@ export async function validateDiscountCode(params: {
  * separatorów oraz w formacie zdrapki [PREFIKS-]XXXX-XXXX.
  */
 export function codeCandidates(input: string): string[] {
-  const raw = input.trim().toUpperCase();
+  const typed = input.trim().toUpperCase();
+  // Polskie litery → łacińskie (np. „MIKOŁAJ26" → „MIKOLAJ26").
+  const raw = typed
+    .replace(/Ł/g, "L")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
   const bare = raw.replace(/[^A-Z0-9]/g, "");
-  const out = [raw, raw.replace(/\s+/g, ""), bare];
+  const out = [typed, raw, raw.replace(/\s+/g, ""), bare];
   if (bare.length >= 8) {
     const tail = `${bare.slice(-8, -4)}-${bare.slice(-4)}`;
     const prefix = bare.slice(0, -8);

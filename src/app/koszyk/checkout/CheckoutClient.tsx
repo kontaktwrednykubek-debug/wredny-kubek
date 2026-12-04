@@ -95,6 +95,7 @@ export function CheckoutClient({
     giftDescription: string | null;
     /** null = rabat od całego koszyka */
     eligibleProductIds: string[] | null;
+    boxExcluded?: boolean;
   } | null>(null);
   const [discountError, setDiscountError] = React.useState<string | null>(null);
   const [discountChecking, setDiscountChecking] = React.useState(false);
@@ -234,6 +235,7 @@ export function CheckoutClient({
         grosze: j.discountGrosze,
         giftDescription: j.code.gift_description ?? null,
         eligibleProductIds: Array.isArray(j.eligibleProductIds) ? j.eligibleProductIds : null,
+        boxExcluded: Boolean(j.boxExcluded),
       });
     } catch {
       if (showError) setDiscountError("B\u0142\u0105d po\u0142\u0105czenia. Spr\u00f3buj ponownie.");
@@ -1003,7 +1005,9 @@ export function CheckoutClient({
                   : `Rabat (${discount.code})`}
                 {discount.eligibleProductIds && (
                   <span className="block text-xs text-muted-foreground">
-                    tylko na produkty z promocji (oznaczone ✓)
+                    {discount.boxExcluded
+                      ? "nie obejmuje Wrednego Boksa"
+                      : "tylko na produkty z promocji (oznaczone ✓)"}
                   </span>
                 )}
               </span>

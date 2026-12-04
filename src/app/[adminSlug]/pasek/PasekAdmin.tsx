@@ -154,6 +154,8 @@ function BarEditor() {
     const j = await res.json().catch(() => ({}));
     setSaving(false);
     setMsg(res.ok ? { ok: true, text: "Zapisano pasek." } : { ok: false, text: j.error ?? "Błąd zapisu" });
+    // Odśwież pasek na górze strony od razu (bez przechodzenia na inną podstronę).
+    if (res.ok) window.dispatchEvent(new Event("promo-bar:updated"));
   }
 
   const expired =

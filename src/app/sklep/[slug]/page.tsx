@@ -144,12 +144,15 @@ export default async function ProductDetailsPage({
   const isAdultProduct = prodCats.some((c) => adultSlugs.has(c));
 
   // Promocje z zegarem obejmujące ten produkt (wygasłe są pomijane).
-  const productCampaigns = await getCampaignsForProduct(supabase, product.slug);
+  // Wredny Boks nie jest objęty promocjami ani kodami (tylko darmowa wysyłka).
+  const productCampaigns = isBox ? [] : await getCampaignsForProduct(supabase, product.slug);
   const promoCampaigns = productCampaigns.filter((c) => c.show_countdown && c.ends_at);
   // Cena z kodem promocji (przekreślona cena + cena po kodzie).
   let promoCode = null as Awaited<ReturnType<typeof getPromoCodePrice>>;
   try {
-    promoCode = await getPromoCodePrice(createSupabaseServiceClient(), productCampaigns);
+    if (!isBox) {
+      promoCode = await getPromoCodePrice(createSupabaseServiceClient(), productCampaigns);
+    }
   } catch {
     promoCode = null;
   }
