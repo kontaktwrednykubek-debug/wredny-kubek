@@ -42,6 +42,48 @@ export function isBarLive(bar: PromoBar | null, now = Date.now()): boolean {
   return true;
 }
 
+/** Jeden napis na pasku (pasek przewija je po kolei). */
+export type PromoBarMessage = {
+  text: string;
+  /** Zegar do tej chwili; null = bez zegara. */
+  ends_at: string | null;
+  link: string;
+};
+
+/**
+ * Napisy paska: najpierw własny tekst paska (jeśli jest i nie wygasł), potem
+ * wszystkie trwające promocje. Ten sam napis pokazujemy tylko raz.
+ */
+export function buildBarMessages(
+  bar: PromoBar,
+  campaigns: PromoCampaign[],
+  now = Date.now(),
+): PromoBarMessage[] {
+  const out: PromoBarMessage[] = [];
+  const seen = new Set<string>();
+  const push = (m: PromoBarMessage) => {
+    const key = m.text.trim().toLowerCase();
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    out.push(m);
+  };
+  if (isBarLive(bar, now)) {
+    push({
+      text: bar.text.trim(),
+      ends_at: bar.show_countdown ? bar.ends_at : null,
+      link: bar.link,
+    });
+  }
+  for (const c of campaigns) {
+    if (!isCampaignLive(c, now)) continue;
+    const text = c.code ? `${c.title.trim()} — kod ${c.code}` : c.title.trim();
+    // Ten sam tytuł co napis paska → pomijamy (nawet z dopisanym kodem).
+    if (seen.has(c.title.trim().toLowerCase())) continue;
+    push({ text, ends_at: c.show_countdown ? c.ends_at : null, link: "/promocje" });
+  }
+  return out;
+}
+
 /** Promocja trwa: aktywna, już się zaczęła i jeszcze się nie skończyła. */
 export function isCampaignLive(c: PromoCampaign, now = Date.now()): boolean {
   if (!c.active) return false;
