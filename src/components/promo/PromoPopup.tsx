@@ -35,11 +35,11 @@ export function PromoPopup() {
   pathRef.current = pathname;
 
   React.useEffect(() => {
-    fetch("/api/popups", { cache: "no-store" })
+    fetch(preview ? "/api/popups?podglad=1" : "/api/popups", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => setPopup(j?.popup ?? null))
       .catch(() => {});
-  }, []);
+  }, [preview]);
 
   const allowedHere = React.useCallback(
     (p: Popup, path: string) => (p.pages === "home" ? path === "/" : isShopPage(path)),
