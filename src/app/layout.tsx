@@ -1,3 +1,4 @@
+import * as React from "react";
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
@@ -12,6 +13,7 @@ import { FABWidget } from "@/components/layout/FABWidget";
 import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
 import { WrednyAssistant } from "@/components/WrednyAssistant";
 import { PromoBar } from "@/components/promo/PromoBar";
+import { PromoPopup } from "@/components/promo/PromoPopup";
 
 const inter = Inter({subsets:['latin'],variable:'--font-sans'});
 
@@ -105,6 +107,9 @@ export default function RootLayout({
           <FABWidget />
           <WhatsAppButton />
           <WrednyAssistant />
+          <React.Suspense fallback={null}>
+            <PromoPopup />
+          </React.Suspense>
           </PromoProvider>
         </ThemeProvider>
       </body>

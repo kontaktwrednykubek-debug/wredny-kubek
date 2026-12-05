@@ -23,7 +23,10 @@ export async function POST(req: Request) {
 
   const form = await req.formData().catch(() => null);
   const file = form?.get("file");
-  const device = (form?.get("device") as string) === "mobile" ? "mobile" : "desktop";
+  const deviceRaw = form?.get("device") as string;
+  // "popup" — grafika do wyskakującego okienka: bez przycinania, z przezroczystością.
+  const isPopup = deviceRaw === "popup";
+  const device = deviceRaw === "mobile" ? "mobile" : "desktop";
   if (!(file instanceof File)) return NextResponse.json({ error: "no_file" }, { status: 400 });
   if (file.size > MAX_BYTES) return NextResponse.json({ error: "file_too_large" }, { status: 400 });
   if (!ALLOWED.includes(file.type)) return NextResponse.json({ error: "invalid_type" }, { status: 400 });
@@ -35,14 +38,18 @@ export async function POST(req: Request) {
     const inputBuffer = Buffer.from(await file.arrayBuffer());
     webpBuffer = await sharp(inputBuffer)
       .rotate()
-      .resize({ width, height, fit: "cover", position: "center", withoutEnlargement: true })
+      .resize(
+        isPopup
+          ? { width: 900, height: 900, fit: "inside", withoutEnlargement: true }
+          : { width, height, fit: "cover", position: "center", withoutEnlargement: true },
+      )
       .webp({ quality: WEBP_QUALITY, effort: 4 })
       .toBuffer();
   } catch {
     return NextResponse.json({ error: "conversion_failed" }, { status: 500 });
   }
 
-  const path = `banners/${device}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.webp`;
+  const path = `banners/${isPopup ? "popup" : device}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.webp`;
 
   const { error } = await supabase.storage
     .from("shop-products")
