@@ -578,6 +578,27 @@ export function CheckoutClient({
                 )}
               </label>
 
+              {/* Wybór kraju wysyłki — Polska (krajowa) lub kraj zagraniczny */}
+              {countries.length > 0 && (
+                <label className="block">
+                  <span className="mb-1 block text-sm font-medium">Kraj dostawy</span>
+                  <select
+                    value={country}
+                    onChange={(e) => onCountryChange(e.target.value)}
+                    className={inputCls}
+                  >
+                    <option value={DOMESTIC}>Polska (dostawa krajowa)</option>
+                    <optgroup label="Zagranica">
+                      {countries.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  </select>
+                </label>
+              )}
+
               <div className="grid grid-cols-[1fr_120px] gap-3">
                 <label className="block">
                   <span className="mb-1 block text-sm font-medium">Ulica</span>
@@ -672,27 +693,6 @@ export function CheckoutClient({
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
-              {/* Wybór kraju wysyłki — Polska (krajowa) lub kraj zagraniczny */}
-              {countries.length > 0 && (
-                <label className="block pb-1">
-                  <span className="mb-1 block text-sm font-medium">Kraj wysyłki</span>
-                  <select
-                    value={country}
-                    onChange={(e) => onCountryChange(e.target.value)}
-                    className={inputCls}
-                  >
-                    <option value={DOMESTIC}>Polska (dostawa krajowa)</option>
-                    <optgroup label="Zagranica">
-                      {countries.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  </select>
-                </label>
-              )}
-
               {/* DOSTAWA KRAJOWA */}
               {!isInternational && (
                 <>
