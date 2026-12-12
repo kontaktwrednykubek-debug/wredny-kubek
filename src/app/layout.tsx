@@ -14,6 +14,7 @@ import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
 import { WrednyAssistant } from "@/components/WrednyAssistant";
 import { PromoBar } from "@/components/promo/PromoBar";
 import { PromoPopup } from "@/components/promo/PromoPopup";
+import { SplashScreen } from "@/components/SplashScreen";
 
 const inter = Inter({subsets:['latin'],variable:'--font-sans'});
 
@@ -93,6 +94,7 @@ export default function RootLayout({
   return (
     <html lang="pl" suppressHydrationWarning className={cn("font-sans", inter.variable)}>
       <body className="min-h-screen flex flex-col font-sans" suppressHydrationWarning>
+        <SplashScreen />
         <ThemeProvider>
           <PromoProvider>
           <div className="flex flex-col min-h-screen overflow-x-clip">
