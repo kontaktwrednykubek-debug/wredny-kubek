@@ -127,8 +127,9 @@ export function ShopCollection({
   return (
     <section
       className={cn(
-        "col-span-full -mx-5 my-2 bg-muted/60 py-5",
-        !forceVisible && "sm:-mx-6 sm:rounded-2xl lg:hidden",
+        // Tło w kolorze marki (delikatny turkus), od krawędzi do krawędzi ekranu.
+        "col-span-full my-3 border-y border-primary/25 bg-primary/[0.14] py-6 dark:border-primary/20 dark:bg-[hsl(180_25%_5%)]",
+        forceVisible ? "-mx-5" : "mx-[calc(50%-50vw)] lg:hidden",
       )}
     >
       <div className="px-5 sm:px-6">
@@ -277,7 +278,7 @@ function Thumb({
       aria-label={`Pokaż: ${label}`}
       aria-pressed={active}
       className={cn(
-        "relative aspect-square w-[26%] shrink-0 snap-start overflow-hidden rounded-xl bg-card ring-2 ring-offset-2 ring-offset-muted transition sm:w-[22%]",
+        "relative aspect-square w-[26%] shrink-0 snap-start overflow-hidden rounded-xl bg-card ring-2 ring-offset-2 ring-offset-background transition sm:w-[22%]",
         active ? "ring-primary" : "ring-transparent",
       )}
     >
