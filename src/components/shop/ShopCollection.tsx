@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Play } from "lucide-react";
+import { ChevronRight, Play, Volume2, VolumeX } from "lucide-react";
 import { cn, formatPrice } from "@/lib/utils";
 import { tiktokPlayerUrl } from "@/lib/shopCollections";
 
@@ -52,28 +52,73 @@ export function ShopCollection({
     setSelected(hasMedia ? -1 : 0);
   }, [hasMedia, data.video, data.image, data.tiktokId]);
   const videoRef = React.useRef<HTMLVideoElement>(null);
+  const tiktokRef = React.useRef<HTMLIFrameElement>(null);
   const boxRef = React.useRef<HTMLDivElement>(null);
-
-  // Film gra tylko, gdy kontener jest widoczny na ekranie.
-  React.useEffect(() => {
-    const el = boxRef.current;
-    const v = videoRef.current;
-    if (!el || !v) return;
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) v.play().catch(() => {});
-        else v.pause();
-      },
-      { threshold: 0.4 },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [selected]);
+  const [muted, setMuted] = React.useState(true);
+  const visibleRef = React.useRef(false);
 
   const current = selected >= 0 ? data.products[selected] : null;
   const showMedia = !current && hasMedia;
   const fallback = !current && !hasMedia ? data.products[0] : null;
   const shown = current ?? fallback;
+  // Film i TikTok są pionowe → pionowe okienko 9:16. Zdjęcia → kwadrat.
+  const isMotion = Boolean(data.video || data.tiktokId);
+  const playingTikTok = showMedia && Boolean(data.tiktokId);
+  const playingVideo = showMedia && !data.tiktokId && Boolean(data.video);
+
+  /** Polecenie dla odtwarzacza TikToka (play, pause, mute, unMute). */
+  const tiktok = React.useCallback((type: string) => {
+    tiktokRef.current?.contentWindow?.postMessage({ type, "x-tiktok-player": true }, "*");
+  }, []);
+
+  // Film gra tylko, gdy kontener jest widoczny na ekranie.
+  React.useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        visibleRef.current = entry.isIntersecting;
+        const v = videoRef.current;
+        if (entry.isIntersecting) {
+          v?.play().catch(() => {});
+          tiktok("play");
+        } else {
+          v?.pause();
+          tiktok("pause");
+        }
+      },
+      { threshold: 0.5 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [selected, tiktok]);
+
+  // Odtwarzacz TikToka gotowy → włącz, jeśli kontener jest na ekranie.
+  React.useEffect(() => {
+    if (!playingTikTok) return;
+    function onMsg(e: MessageEvent) {
+      if (!String(e.origin).includes("tiktok.com")) return;
+      const d = e.data as { type?: string; value?: unknown } | null;
+      if (d?.type === "onPlayerReady") {
+        if (!muted) tiktok("unMute");
+        if (visibleRef.current) tiktok("play");
+      }
+      if (d?.type === "onMute" && typeof d.value === "boolean") setMuted(d.value);
+    }
+    window.addEventListener("message", onMsg);
+    return () => window.removeEventListener("message", onMsg);
+  }, [playingTikTok, muted, tiktok]);
+
+  function toggleSound(e: React.MouseEvent) {
+    e.stopPropagation();
+    const next = !muted;
+    setMuted(next);
+    if (videoRef.current) {
+      videoRef.current.muted = next;
+      if (!next) videoRef.current.play().catch(() => {});
+    }
+    tiktok(next ? "mute" : "unMute");
+  }
 
   function onBigClick() {
     if (shown) router.push(`/sklep/${shown.slug}`);
@@ -103,34 +148,40 @@ export function ShopCollection({
           </Link>
         </div>
 
-        {/* Duży kwadrat */}
+        {/* Duże okienko: pionowe dla filmu, kwadratowe dla zdjęć */}
         <div
           ref={boxRef}
           role="link"
           tabIndex={0}
           onClick={onBigClick}
           onKeyDown={(e) => e.key === "Enter" && onBigClick()}
-          className="relative mx-auto aspect-square w-full max-w-[560px] cursor-pointer overflow-hidden rounded-2xl bg-card"
+          className={cn(
+            "relative mx-auto w-full cursor-pointer overflow-hidden rounded-2xl bg-card",
+            isMotion ? "aspect-[9/16]" : "aspect-square max-w-[560px]",
+          )}
+          // Pionowe okienko nie wyższe niż ~72% ekranu, wyśrodkowane.
+          style={isMotion ? { maxWidth: "min(100%, calc(72svh * 9 / 16))" } : undefined}
           aria-label={shown ? `Przejdź do: ${shown.title}` : `Zobacz kolekcję ${data.title}`}
         >
-          {showMedia && data.tiktokId ? (
-            // Odtwarzacz TikToka jest pionowy (9:16) — powiększamy go i
-            // centrujemy, żeby wypełnił kwadrat. Kliknięcia łapie nasz kontener.
+          {playingTikTok ? (
+            // Odtwarzacz klikalny: nowi klienci z UE muszą najpierw zaakceptować
+            // cookies TikToka w samym odtwarzaczu, inaczej film się nie włączy.
             <iframe
               key={data.tiktokId}
-              src={tiktokPlayerUrl(data.tiktokId)}
+              ref={tiktokRef}
+              src={tiktokPlayerUrl(data.tiktokId!)}
               title={data.title}
-              allow="autoplay; encrypted-media"
-              loading="lazy"
-              className="pointer-events-none absolute left-0 top-1/2 h-[178%] w-full -translate-y-1/2 border-0"
+              allow="autoplay; encrypted-media; fullscreen"
+              className="absolute inset-0 h-full w-full border-0"
             />
-          ) : showMedia && data.video ? (
+          ) : playingVideo ? (
             <video
               key="video"
               ref={videoRef}
               src={data.video}
               poster={data.image}
-              muted
+              muted={muted}
+              autoPlay
               loop
               playsInline
               preload="metadata"
@@ -145,14 +196,24 @@ export function ShopCollection({
               key={shown.slug}
               src={shown.image}
               alt={shown.title}
-              className="wk-fade-in h-full w-full object-cover"
+              className={cn(
+                "wk-fade-in h-full w-full",
+                // Kwadratowe zdjęcie produktu w pionowym okienku — całe, bez przycinania.
+                isMotion ? "object-contain" : "object-cover",
+              )}
             />
           ) : null}
 
-          {showMedia && (data.video || data.tiktokId) && (
-            <span className="absolute left-3 top-3 flex items-center gap-1 rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium text-white">
-              <Play className="h-3 w-3 fill-current" /> Film
-            </span>
+          {(playingTikTok || playingVideo) && (
+            <button
+              type="button"
+              onClick={toggleSound}
+              aria-label={muted ? "Włącz dźwięk" : "Wycisz"}
+              className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-2 text-xs font-semibold text-white backdrop-blur-sm"
+            >
+              {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+              {muted ? "Włącz dźwięk" : "Wycisz"}
+            </button>
           )}
 
           {shown && (

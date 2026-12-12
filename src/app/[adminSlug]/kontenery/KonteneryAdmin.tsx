@@ -422,8 +422,10 @@ function CollectionEditor({
               className={inputCls}
             />
             <p className="text-xs text-muted-foreground">
-              Film gra w odtwarzaczu TikToka (pionowy, przycięty do kwadratu). Lepiej wygląda i
-              szybciej się ładuje film wgrany jako plik.
+              Uwaga: klient, który nie był wcześniej na TikToku, zobaczy najpierw okno zgody
+              na cookies TikToka i film nie włączy się sam. Na odtwarzaczu są też ikonki
+              TikToka (serduszka, komentarze). Zalecamy wgrać ten sam film jako plik MP4
+              (opcja „Film”) — w aplikacji TikTok: Udostępnij → Zapisz film.
             </p>
           </div>
         )}
