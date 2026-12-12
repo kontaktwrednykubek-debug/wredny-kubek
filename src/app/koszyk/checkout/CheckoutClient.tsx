@@ -132,6 +132,7 @@ export function CheckoutClient({
   // Przy zmianie kraju ustaw pierwszą dostępną metodę tego kraju.
   const onCountryChange = (value: string) => {
     setCountry(value);
+    validateZip(form.zip, value !== DOMESTIC);
     if (value === DOMESTIC) {
       setShippingMethod(methods[0]?.code ?? "");
     } else {
@@ -272,13 +273,21 @@ export function CheckoutClient({
         : "Nieprawidłowy numer. Przykłady: 600 100 200, +48 600 100 200, +41 78 206 73 79.",
     );
   }
-  function validateZip(value: string) {
+  // PL: 00-000 (lub 5 cyfr). Zagranica: cyfry, litery, spacja, myślnik
+  // (np. NL "1012 AB", UK "SW1A 1AA", IE "D02 X285") — zgodnie z API.
+  function isValidZip(value: string, intl: boolean) {
+    const v = value.trim();
+    if (intl) return /^[A-Za-z0-9][A-Za-z0-9 -]{1,10}$/.test(v);
+    return /^\d{2}-\d{3}$/.test(v) || /^\d{5}$/.test(v);
+  }
+  function zipErrorMessage(intl: boolean) {
+    return intl
+      ? "Nieprawidłowy kod pocztowy (dozwolone litery, cyfry, spacja i myślnik)."
+      : "Format: 00-000.";
+  }
+  function validateZip(value: string, intl: boolean = isInternational) {
     if (!value) return setZipError(null);
-    // Akceptuj polski format (00-000) lub międzynarodowy (3-6 cyfr bez myślnika)
-    const isValid = /^\d{2}-\d{3}$/.test(value) || /^\d{3,6}$/.test(value);
-    setZipError(
-      isValid ? null : "Format: 00-000 (PL) lub 1234 (międzynarodowy).",
-    );
+    setZipError(isValidZip(value, intl) ? null : zipErrorMessage(intl));
   }
 
   async function onSubmit(e: React.FormEvent) {
@@ -299,8 +308,8 @@ export function CheckoutClient({
     if (!form.houseNumber.trim()) errs.houseNumber = "Nr domu jest wymagany";
     if (!form.city.trim()) errs.city = "Miasto jest wymagane";
     if (!form.zip.trim()) errs.zip = "Kod pocztowy jest wymagany";
-    else if (!isInternational && !/^\d{2}-\d{3}$/.test(form.zip) && !/^\d{3,6}$/.test(form.zip))
-      errs.zip = "Format: 00-000 (PL) lub 1234 (międzynarodowy)";
+    else if (!isValidZip(form.zip, isInternational))
+      errs.zip = zipErrorMessage(isInternational);
     if (isIntlPickupAutomat) {
       // Zagraniczny automat DPD: pełny adres punktu odbioru (Nr lokalu opcjonalny)
       if (!form.pickupName.trim()) errs.pickupName = "Podaj nazwę punktu odbioru";
@@ -331,7 +340,7 @@ export function CheckoutClient({
             phone: form.phone,
             address: `${form.street.trim()} ${form.houseNumber.trim()}`.trim(),
             city: form.city,
-            zip: form.zip,
+            zip: form.zip.trim(),
             shippingMethod,
             country: isInternational ? selectedCountry?.name : "Polska",
             // Zagraniczny punkt odbioru: składamy pełny adres jako parcelCode
@@ -619,7 +628,7 @@ export function CheckoutClient({
                   </span>
                   <input
                     required
-                    placeholder="00-000"
+                    placeholder={isInternational ? "np. 1012 AB" : "00-000"}
                     value={form.zip}
                     onChange={(e) => {
                       setForm((f) => ({ ...f, zip: e.target.value }));
