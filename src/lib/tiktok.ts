@@ -81,6 +81,7 @@ export async function fetchTikTokOembed(url: string): Promise<TikTokOembed> {
  *   rel=0   → po zakończeniu NIE pokazuje innych filmów / linków na TikToka
  *   autoplay=1, controls=1 → standardowe sterowanie
  *   music_info=1, description=1 → wygląd zbliżony do natywnego TikToka
+ *   muted=1, volume_control=0 → zawsze bez dźwięku
  */
 export function tiktokEmbedUrl(videoId: string): string {
   const params = new URLSearchParams({
@@ -91,6 +92,9 @@ export function tiktokEmbedUrl(videoId: string): string {
     music_info: "1",
     description: "1",
     native_context_menu: "0",
+    // Zawsze bez dźwięku — bez przycisku głośności (useTikTokMuted pilnuje reszty).
+    muted: "1",
+    volume_control: "0",
   });
   return `https://www.tiktok.com/player/v1/${videoId}?${params.toString()}`;
 }

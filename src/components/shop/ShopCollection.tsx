@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ChevronRight, Play, Volume2, VolumeX } from "lucide-react";
 import { cn, formatPrice } from "@/lib/utils";
 import { tiktokPlayerUrl } from "@/lib/shopCollections";
+import { useTikTokMuted } from "@/lib/useTikTokMuted";
 
 export type CollectionProduct = {
   slug: string;
@@ -65,7 +66,10 @@ export function ShopCollection({
   const playingTikTok = showMedia && Boolean(data.tiktokId);
   const playingVideo = showMedia && !data.tiktokId && Boolean(data.video);
 
-  /** Polecenie dla odtwarzacza TikToka (play, pause, mute, unMute). */
+  // TikTok zawsze bez dźwięku.
+  useTikTokMuted(tiktokRef, playingTikTok);
+
+  /** Polecenie dla odtwarzacza TikToka (play, pause). */
   const tiktok = React.useCallback((type: string) => {
     tiktokRef.current?.contentWindow?.postMessage({ type, "x-tiktok-player": true }, "*");
   }, []);
@@ -98,15 +102,11 @@ export function ShopCollection({
     function onMsg(e: MessageEvent) {
       if (!String(e.origin).includes("tiktok.com")) return;
       const d = e.data as { type?: string; value?: unknown } | null;
-      if (d?.type === "onPlayerReady") {
-        if (!muted) tiktok("unMute");
-        if (visibleRef.current) tiktok("play");
-      }
-      if (d?.type === "onMute" && typeof d.value === "boolean") setMuted(d.value);
+      if (d?.type === "onPlayerReady" && visibleRef.current) tiktok("play");
     }
     window.addEventListener("message", onMsg);
     return () => window.removeEventListener("message", onMsg);
-  }, [playingTikTok, muted, tiktok]);
+  }, [playingTikTok, tiktok]);
 
   function toggleSound(e: React.MouseEvent) {
     e.stopPropagation();
@@ -116,7 +116,6 @@ export function ShopCollection({
       videoRef.current.muted = next;
       if (!next) videoRef.current.play().catch(() => {});
     }
-    tiktok(next ? "mute" : "unMute");
   }
 
   function onBigClick() {
@@ -199,7 +198,8 @@ export function ShopCollection({
             />
           ) : null}
 
-          {(playingTikTok || playingVideo) && (
+          {/* Dźwięk tylko dla wgranego filmu — TikTok zawsze bez dźwięku. */}
+          {playingVideo && (
             <button
               type="button"
               onClick={toggleSound}

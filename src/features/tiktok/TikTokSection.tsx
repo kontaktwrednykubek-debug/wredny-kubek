@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight, Play, X, ShoppingBag, Music2 } from "lucide-
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/utils";
 import { tiktokEmbedUrl } from "@/lib/tiktok";
+import { useTikTokMuted } from "@/lib/useTikTokMuted";
 
 type TikTokProduct = {
   slug: string;
@@ -147,6 +148,8 @@ export function TikTokSection() {
 }
 
 function TikTokModal({ item, onClose }: { item: TikTokItem; onClose: () => void }) {
+  const playerRef = React.useRef<HTMLIFrameElement>(null);
+  useTikTokMuted(playerRef);
   // Blokuj scroll tła + zamykanie Escape
   React.useEffect(() => {
     document.body.style.overflow = "hidden";
@@ -188,6 +191,7 @@ function TikTokModal({ item, onClose }: { item: TikTokItem; onClose: () => void 
         {/* Odtwarzacz — gra wewnątrz sklepu, klient nigdzie nie wychodzi */}
         <div className="relative flex-1 bg-black">
           <iframe
+            ref={playerRef}
             src={tiktokEmbedUrl(item.videoId)}
             className="absolute inset-0 h-full w-full"
             allow="autoplay; encrypted-media; fullscreen"
@@ -196,7 +200,7 @@ function TikTokModal({ item, onClose }: { item: TikTokItem; onClose: () => void 
           />
         </div>
 
-        {/* Pasek "Kup" POD filmem — nie zasłania sterowania TikToka (głos itd.) */}
+        {/* Pasek "Kup" POD filmem — nie zasłania sterowania TikToka */}
         {item.products.length > 0 && (
           <div className="flex flex-col gap-2 border-t border-border bg-card p-3">
             {item.products.map((p) => {
