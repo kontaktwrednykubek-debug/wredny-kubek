@@ -3,7 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Loader2, Package, Pin, Plus, Star, Trash2, Upload, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Package, Pin, Plus, Star, Trash2, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DesignVersionsEditor, type DesignVersion } from "./DesignVersionsEditor";
 
@@ -303,6 +303,22 @@ export function ProductForm({
     setImages((prev) => prev.filter((_, i) => i !== idx));
   }
 
+  /** Wybrane zdjęcie na pierwsze miejsce — staje się okładką produktu. */
+  function makeCover(idx: number) {
+    setImages((prev) => [prev[idx], ...prev.filter((_, i) => i !== idx)]);
+  }
+
+  /** Przesuń zdjęcie o jedno miejsce w lewo (-1) lub w prawo (+1). */
+  function moveImage(idx: number, dir: -1 | 1) {
+    setImages((prev) => {
+      const j = idx + dir;
+      if (j < 0 || j >= prev.length) return prev;
+      const next = [...prev];
+      [next[idx], next[j]] = [next[j], next[idx]];
+      return next;
+    });
+  }
+
   function updateSpec(idx: number, patch: Partial<Spec>) {
     setSpecs((prev) =>
       prev.map((s, i) => (i === idx ? { ...s, ...patch } : s)),
@@ -457,15 +473,47 @@ export function ProductForm({
               <button
                 type="button"
                 onClick={() => removeImage(i)}
-                className="absolute right-1 top-1 rounded-full bg-background/80 p-1 opacity-0 transition group-hover:opacity-100"
+                className="absolute right-1 top-1 rounded-full bg-background/90 p-1 shadow transition sm:opacity-0 sm:group-hover:opacity-100"
                 aria-label="Usuń"
               >
                 <X className="h-4 w-4" />
               </button>
-              {i === 0 && (
-                <span className="absolute bottom-1 left-1 rounded bg-primary px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground">
-                  okładka
+              {i === 0 ? (
+                <span className="absolute bottom-1 left-1 flex items-center gap-1 rounded bg-primary px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground">
+                  <Star className="h-3 w-3 fill-current" /> okładka
                 </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => makeCover(i)}
+                  className="absolute bottom-1 left-1 flex items-center gap-1 rounded bg-background/90 px-1.5 py-1 text-[10px] font-bold shadow transition hover:bg-primary hover:text-primary-foreground sm:opacity-0 sm:group-hover:opacity-100"
+                >
+                  <Star className="h-3 w-3" /> Ustaw jako okładkę
+                </button>
+              )}
+              {images.length > 1 && (
+                <div className="absolute right-1 bottom-1 flex gap-1 transition sm:opacity-0 sm:group-hover:opacity-100">
+                  {i > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => moveImage(i, -1)}
+                      className="rounded-full bg-background/90 p-1 shadow"
+                      aria-label="Przesuń w lewo"
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                  {i < images.length - 1 && (
+                    <button
+                      type="button"
+                      onClick={() => moveImage(i, 1)}
+                      className="rounded-full bg-background/90 p-1 shadow"
+                      aria-label="Przesuń w prawo"
+                    >
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
               )}
             </div>
           ))}
@@ -490,7 +538,9 @@ export function ProductForm({
           )}
         </div>
         <p className="text-xs text-muted-foreground">
-          JPG / PNG / WebP / GIF, do 5 MB każde. Pierwsze zdjęcie to okładka.
+          JPG / PNG / WebP / GIF, do 5 MB każde. Pierwsze zdjęcie to okładka (kafelek w sklepie
+          i główne zdjęcie produktu) — kliknij „Ustaw jako okładkę” albo przesuwaj strzałkami.
+          Pamiętaj o zapisaniu produktu.
         </p>
       </fieldset>
 
