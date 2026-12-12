@@ -84,3 +84,7 @@
 @keyframes wk-splash-out {
   to { opacity: 0; visibility: hidden; pointer-events: none; }
 }
+
+/* Kontener kolekcji w sklepie (ShopCollection.tsx) */
+.wk-fade-in { animation: wk-fade-in 0.3s ease-out; }
+@keyframes wk-fade-in { from { opacity: 0; } to { opacity: 1; } }

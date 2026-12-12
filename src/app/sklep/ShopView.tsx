@@ -1,3 +1,4 @@
+import * as React from "react";
 import { fetchPinnedSlugs, sortPinnedFirst } from "@/lib/pinned";
 import Link from "next/link";
 import { ReviewsLink } from "@/features/reviews/ReviewsLink";
@@ -13,6 +14,8 @@ import { SaleBadge, salePercent } from "@/components/SaleBadge";
 import { AgeGate } from "./AgeGate";
 import { AdultProductCard } from "./AdultProductCard";
 import { thumbUrl } from "@/lib/images";
+import { ShopCollection, type ShopCollectionData } from "@/components/shop/ShopCollection";
+import { DEFAULT_EVERY_N, tiktokVideoId, type ShopCollectionRow } from "@/lib/shopCollections";
 
 /**
  * Etykieta ceny na kafelku: zakres od najtańszego do najdroższego wariantu
@@ -88,7 +91,8 @@ export async function ShopView({
 
   const { data: { user } } = await supabase.auth.getUser();
 
-  const [categoriesRes, allRangeRes, productsRes, wishlistRes, pinnedSlugs] = await Promise.all([
+  const showCollections = !category && !searchParams?.q;
+  const [categoriesRes, allRangeRes, productsRes, wishlistRes, pinnedSlugs, collectionsRes, collectionSettingsRes] = await Promise.all([
     supabase
       .from("categories")
       .select("id, slug, name, description, long_description, image_url, parent_id, sort_order, is_visible, is_adult")
@@ -109,6 +113,18 @@ export async function ShopView({
       ? supabase.from("wishlists").select("product_slug").eq("user_id", user.id)
       : Promise.resolve({ data: [] }),
     fetchPinnedSlugs(supabase),
+    // Kontenery kolekcji (panel → Kontenery w sklepie). Brak tabeli = brak kontenerów.
+    showCollections
+      ? supabase
+          .from("shop_collections")
+          .select("*")
+          .eq("active", true)
+          .order("sort_order", { ascending: true })
+          .order("created_at", { ascending: true })
+      : Promise.resolve({ data: [] }),
+    showCollections
+      ? supabase.from("shop_collection_settings").select("every_n").eq("id", 1).maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
 
   const savedSlugs = new Set((wishlistRes.data ?? []).map((w: { product_slug: string }) => w.product_slug));
@@ -217,6 +233,43 @@ export async function ShopView({
     }
   }
 
+  // Kontenery kolekcji (tylko /sklep bez kategorii i wyszukiwania; widoczne
+  // wyłącznie na telefonie/tablecie — patrz lg:hidden w ShopCollection).
+  const everyN =
+    (collectionSettingsRes.data as { every_n?: number } | null)?.every_n ?? DEFAULT_EVERY_N;
+  const collections: ShopCollectionData[] =
+    showCollections && !searchWords.length
+      ? ((collectionsRes.data ?? []) as ShopCollectionRow[]).map((c) => ({
+          id: c.id,
+          title: c.title,
+          subtitle: c.subtitle ?? undefined,
+          href: `/sklep/kategoria/${c.category_slug}`,
+          video: c.media_type === "video" ? c.video_url ?? undefined : undefined,
+          image:
+            c.media_type === "video" || c.media_type === "image"
+              ? c.image_url ?? undefined
+              : undefined,
+          tiktokId: c.media_type === "tiktok" ? tiktokVideoId(c.tiktok_url) ?? undefined : undefined,
+          products: allProducts
+            .filter((p) => {
+              const cats = (p.categories as string[] | null) ?? [(p.category as string | null) ?? ""];
+              return cats.includes(c.category_slug) && !cats.some((x) => adultCatSlugs.has(x));
+            })
+            .slice(0, c.max_products ?? 12)
+            .map((p) => {
+              const img = (p.images as string[] | null)?.[0] ?? null;
+              return {
+                slug: p.slug as string,
+                title: p.title as string,
+                image: img,
+                thumb: thumbUrl(img),
+                priceGrosze: p.price_grosze as number,
+                salePriceGrosze: (p.sale_price_grosze as number | null) ?? null,
+              };
+            }),
+        })).filter((c) => c.products.length > 0)
+      : [];
+
   return (
     <>
       {requireAgeGate && selectedCategory && <AgeGate categorySlug={selectedCategory} />}
@@ -264,7 +317,11 @@ export async function ShopView({
                   {products.length === 1 ? "" : products.length < 5 ? "y" : "ów"}
                 </p>
                 <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:gap-5 lg:grid-cols-2 xl:grid-cols-3">
-                  {products.map((p) => {
+                  {products.map((p, idx) => {
+                    const collection =
+                      (idx + 1) % everyN === 0
+                        ? collections[(idx + 1) / everyN - 1]
+                        : undefined;
                     const cover = (p.images as string[])?.[0];
                     const pct = salePercent(
                       p.price_grosze as number,
@@ -327,12 +384,20 @@ export async function ShopView({
                         </div>
                       </Link>
                     );
-                    return isAdult ? (
+                    const tile = isAdult ? (
                       <AdultProductCard key={p.slug as string} cover={cover}>
                         {card}
                       </AdultProductCard>
                     ) : (
                       card
+                    );
+                    return collection ? (
+                      <React.Fragment key={p.slug as string}>
+                        {tile}
+                        <ShopCollection data={collection} />
+                      </React.Fragment>
+                    ) : (
+                      tile
                     );
                   })}
                 </div>
