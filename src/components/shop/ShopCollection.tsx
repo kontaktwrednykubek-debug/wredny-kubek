@@ -62,7 +62,6 @@ export function ShopCollection({
   const fallback = !current && !hasMedia ? data.products[0] : null;
   const shown = current ?? fallback;
   // Film i TikTok są pionowe → pionowe okienko 9:16. Zdjęcia → kwadrat.
-  const isMotion = Boolean(data.video || data.tiktokId);
   const playingTikTok = showMedia && Boolean(data.tiktokId);
   const playingVideo = showMedia && !data.tiktokId && Boolean(data.video);
 
@@ -148,19 +147,16 @@ export function ShopCollection({
           </Link>
         </div>
 
-        {/* Duże okienko: pionowe dla filmu, kwadratowe dla zdjęć */}
+        {/* Duży kwadrat */}
         <div
           ref={boxRef}
           role="link"
           tabIndex={0}
           onClick={onBigClick}
           onKeyDown={(e) => e.key === "Enter" && onBigClick()}
-          className={cn(
-            "relative mx-auto w-full cursor-pointer overflow-hidden rounded-2xl bg-card",
-            isMotion ? "aspect-[9/16]" : "aspect-square max-w-[560px]",
-          )}
-          // Pionowe okienko nie wyższe niż ~72% ekranu, wyśrodkowane.
-          style={isMotion ? { maxWidth: "min(100%, calc(72svh * 9 / 16))" } : undefined}
+          // Zawsze kwadrat na całą szerokość. Pionowe filmy (TikTok, MP4) są
+          // przycinane: widać środek, góra i dół wychodzą poza kwadrat.
+          className="relative mx-auto aspect-square w-full max-w-[560px] cursor-pointer overflow-hidden rounded-2xl bg-card"
           aria-label={shown ? `Przejdź do: ${shown.title}` : `Zobacz kolekcję ${data.title}`}
         >
           {playingTikTok ? (
@@ -172,7 +168,9 @@ export function ShopCollection({
               src={tiktokPlayerUrl(data.tiktokId!)}
               title={data.title}
               allow="autoplay; encrypted-media; fullscreen"
-              className="absolute inset-0 h-full w-full border-0"
+              // Pionowy odtwarzacz (9:16) rozciągnięty na szerokość kwadratu
+              // i wyśrodkowany w pionie — góra i dół wystają poza kwadrat.
+              className="absolute left-0 top-1/2 aspect-[9/16] w-full -translate-y-1/2 border-0"
             />
           ) : playingVideo ? (
             <video
@@ -196,11 +194,7 @@ export function ShopCollection({
               key={shown.slug}
               src={shown.image}
               alt={shown.title}
-              className={cn(
-                "wk-fade-in h-full w-full",
-                // Kwadratowe zdjęcie produktu w pionowym okienku — całe, bez przycinania.
-                isMotion ? "object-contain" : "object-cover",
-              )}
+              className="wk-fade-in h-full w-full object-cover"
             />
           ) : null}
 
