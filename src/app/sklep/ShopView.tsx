@@ -15,7 +15,7 @@ import { AgeGate } from "./AgeGate";
 import { AdultProductCard } from "./AdultProductCard";
 import { thumbUrl } from "@/lib/images";
 import { ShopCollection, type ShopCollectionData } from "@/components/shop/ShopCollection";
-import { DEFAULT_EVERY_N, tiktokVideoId, type ShopCollectionRow } from "@/lib/shopCollections";
+import { DEFAULT_EVERY_N, tiktokVideoId, withFeaturedFirst, type ShopCollectionRow } from "@/lib/shopCollections";
 
 /**
  * Etykieta ceny na kafelku: zakres od najtańszego do najdroższego wariantu
@@ -250,11 +250,13 @@ export async function ShopView({
               ? c.image_url ?? undefined
               : undefined,
           tiktokId: c.media_type === "tiktok" ? tiktokVideoId(c.tiktok_url) ?? undefined : undefined,
-          products: allProducts
-            .filter((p) => {
+          products: withFeaturedFirst(
+            allProducts.filter((p) => {
               const cats = (p.categories as string[] | null) ?? [(p.category as string | null) ?? ""];
               return cats.includes(c.category_slug) && !cats.some((x) => adultCatSlugs.has(x));
-            })
+            }),
+            c.featured_slug,
+          )
             .slice(0, c.max_products ?? 12)
             .map((p) => {
               const img = (p.images as string[] | null)?.[0] ?? null;

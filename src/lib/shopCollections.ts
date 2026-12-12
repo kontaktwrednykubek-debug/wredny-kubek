@@ -8,6 +8,8 @@ export type ShopCollectionRow = {
   video_url: string | null;
   image_url: string | null;
   tiktok_url: string | null;
+  /** Wybrany główny produkt (slug) — pierwszy w pasku i na dużym kwadracie. */
+  featured_slug: string | null;
   max_products: number;
   active: boolean;
   sort_order: number;
@@ -64,6 +66,9 @@ export function shopCollectionRow(b: Record<string, unknown>) {
     video_url: txt(b.video_url, 1000),
     image_url: txt(b.image_url, 1000),
     tiktok_url: txt(b.tiktok_url, 500),
+    // Wysyłane tylko, gdy wybrano produkt — dzięki temu zapis działa też
+    // przed migracją 0031 (bez kolumny featured_slug).
+    ...(txt(b.featured_slug, 200) ? { featured_slug: txt(b.featured_slug, 200) } : {}),
     max_products: Number.isFinite(max) ? Math.min(30, Math.max(3, max)) : 12,
     active: b.active === undefined ? true : Boolean(b.active),
     sort_order: Number.isFinite(sort) ? sort : 0,
@@ -84,4 +89,18 @@ export function validateShopCollection(row: ReturnType<typeof shopCollectionRow>
 export const MISSING_TABLE_HINT =
   "Brak tabeli shop_collections w bazie — wklej migrację 0030_shop_collections.sql w SQL Editorze Supabase.";
 export const tableHint = (m: string) =>
-  /shop_collection/.test(m) && /exist|schema|find/i.test(m) ? MISSING_TABLE_HINT : m;
+  /featured_slug/.test(m)
+    ? "Brak kolumny featured_slug — wklej migrację 0031_shop_collection_featured.sql w SQL Editorze Supabase."
+    : /shop_collection/.test(m) && /exist|schema|find/i.test(m)
+      ? MISSING_TABLE_HINT
+      : m;
+
+/** Produkty kontenera: wybrany główny produkt na początku, potem reszta. */
+export function withFeaturedFirst<T extends { slug: unknown }>(
+  products: T[],
+  featured: string | null | undefined,
+): T[] {
+  if (!featured) return products;
+  const f = products.find((p) => p.slug === featured);
+  return f ? [f, ...products.filter((p) => p !== f)] : products;
+}

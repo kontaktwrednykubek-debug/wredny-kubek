@@ -10,7 +10,7 @@ import {
   type CollectionProduct,
   type ShopCollectionData,
 } from "@/components/shop/ShopCollection";
-import { tiktokVideoId, type ShopCollectionRow } from "@/lib/shopCollections";
+import { tiktokVideoId, withFeaturedFirst, type ShopCollectionRow } from "@/lib/shopCollections";
 
 type Draft = Omit<ShopCollectionRow, "id" | "created_at"> & { id: string | null; key: string };
 type Cat = { slug: string; name: string };
@@ -39,6 +39,7 @@ function emptyDraft(sort: number): Draft {
     video_url: null,
     image_url: null,
     tiktok_url: null,
+    featured_slug: null,
     max_products: 12,
     active: true,
     sort_order: sort,
@@ -219,14 +220,19 @@ function CollectionEditor({
   const [saving, setSaving] = React.useState(false);
   const [uploading, setUploading] = React.useState<null | "video" | "image">(null);
   const [msg, setMsg] = React.useState<{ ok: boolean; text: string } | null>(null);
-  const [products, setProducts] = React.useState<CollectionProduct[]>([]);
+  // Wszystkie produkty z kategorii (do wyboru głównego produktu i podglądu).
+  const [catProducts, setCatProducts] = React.useState<CollectionProduct[]>([]);
+  const products = React.useMemo(
+    () => withFeaturedFirst(catProducts, d.featured_slug).slice(0, d.max_products),
+    [catProducts, d.featured_slug, d.max_products],
+  );
 
   React.useEffect(() => setD((cur) => ({ ...cur, sort_order: initial.sort_order })), [initial.sort_order]);
 
   // Produkty z wybranej kategorii — do podglądu.
   React.useEffect(() => {
     if (!d.category_slug) {
-      setProducts([]);
+      setCatProducts([]);
       return;
     }
     createSupabaseBrowserClient()
@@ -235,9 +241,9 @@ function CollectionEditor({
       .eq("is_published", true)
       .contains("categories", [d.category_slug])
       .order("created_at", { ascending: false })
-      .limit(d.max_products)
+      .limit(120)
       .then(({ data }) =>
-        setProducts(
+        setCatProducts(
           (data ?? []).map((p) => {
             const img = (p.images as string[] | null)?.[0] ?? null;
             return {
@@ -251,7 +257,7 @@ function CollectionEditor({
           }),
         ),
       );
-  }, [d.category_slug, d.max_products]);
+  }, [d.category_slug]);
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => {
     setMsg(null);
@@ -347,7 +353,10 @@ function CollectionEditor({
         <div className="grid gap-3 sm:grid-cols-[1fr_140px]">
           <label className="block">
             <span className="mb-1 block text-sm font-medium">Kategoria produktów w pasku</span>
-            <select value={d.category_slug} onChange={(e) => set("category_slug", e.target.value)} className={inputCls}>
+            <select value={d.category_slug} onChange={(e) => {
+                set("category_slug", e.target.value);
+                set("featured_slug", null); // główny produkt z innej kategorii już nie pasuje
+              }} className={inputCls}>
               <option value="">— wybierz kategorię —</option>
               {cats.map((c) => (
                 <option key={c.slug} value={c.slug}>
@@ -427,6 +436,46 @@ function CollectionEditor({
               TikToka (serduszka, komentarze). Zalecamy wgrać ten sam film jako plik MP4
               (opcja „Film”) — w aplikacji TikTok: Udostępnij → Zapisz film.
             </p>
+          </div>
+        )}
+
+        {catProducts.length > 0 && (
+          <div>
+            <span className="mb-1 block text-sm font-medium">Główny produkt</span>
+            <p className="mb-2 text-xs text-muted-foreground">
+              Kliknij produkt, który ma być pierwszy w pasku
+              {d.media_type === "none" ? " i na dużym kwadracie" : ""}. Bez wyboru — najnowszy
+              produkt z kategorii.
+            </p>
+            <div className="grid max-h-72 grid-cols-4 gap-2 overflow-y-auto rounded-xl bg-muted/50 p-2 sm:grid-cols-6">
+              {catProducts.map((p) => {
+                const on = (d.featured_slug ?? catProducts[0]?.slug) === p.slug;
+                return (
+                  <button
+                    key={p.slug}
+                    type="button"
+                    title={p.title}
+                    onClick={() => set("featured_slug", p.slug)}
+                    aria-pressed={on}
+                    className={`relative aspect-square overflow-hidden rounded-lg bg-card ring-2 ring-offset-1 transition ${
+                      on ? "ring-primary" : "ring-transparent hover:ring-border"
+                    }`}
+                  >
+                    {p.thumb ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={p.thumb} alt={p.title} loading="lazy" className="h-full w-full object-cover" />
+                    ) : (
+                      <span className="p-1 text-[10px]">{p.title}</span>
+                    )}
+                    {on && (
+                      <span className="absolute inset-x-0 bottom-0 bg-primary py-0.5 text-center text-[10px] font-bold text-primary-foreground">
+                        główny
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
 
