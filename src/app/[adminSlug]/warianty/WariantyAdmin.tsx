@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Loader2, Pencil, Plus, Save, Trash2, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/utils";
+import { VARIANT_KIND_LABELS, type VariantKind } from "@/lib/cupVariants";
 
 export type CupColorVariant = {
   id: string;
@@ -17,6 +18,30 @@ export type CupColorVariant = {
   materials?: string[];
   extra_info?: string[];
   description?: string | null;
+  kind: VariantKind;
+};
+
+const KIND_TABS: VariantKind[] = ["color", "box", "drink", "mug", "chocolate"];
+
+const KIND_HINTS: Record<VariantKind, string> = {
+  color:
+    "Kolory kubków — dodaj zdjęcie każdego koloru. Cena koloru zastępuje cenę bazową produktu.",
+  box:
+    "Pudełka prezentowe (boxy). Klient wybiera pudełko na stronie produktu. Cena to dopłata do produktu — puste = w cenie.",
+  drink:
+    "Kawa i herbata do zestawu. Klient wybiera jedną pozycję. Cena to dopłata — puste = w cenie.",
+  mug:
+    "Kubki ozdobne do zestawu. Klient wybiera jeden kubek. Cena to dopłata — puste = w cenie.",
+  chocolate:
+    "Czekolady do zestawu — dodaj różne rodzaje. Klient wybiera jedną. Cena to dopłata — puste = w cenie.",
+};
+
+const ADD_LABELS: Record<VariantKind, { button: string; placeholder: string; photo: string }> = {
+  color: { button: "Dodaj kolor", placeholder: "Nazwa koloru (np. Biały, Czarny, Różowy)", photo: "Dodaj zdjęcie kubka" },
+  box: { button: "Dodaj pudełko", placeholder: "Nazwa pudełka (np. Box kraft, Box czarny)", photo: "Dodaj zdjęcie pudełka" },
+  drink: { button: "Dodaj kawę / herbatę", placeholder: "Nazwa (np. Kawa ziarnista 250 g, Herbata earl grey)", photo: "Dodaj zdjęcie" },
+  mug: { button: "Dodaj kubek ozdobny", placeholder: "Nazwa kubka (np. Kubek złoty, Kubek z serduszkami)", photo: "Dodaj zdjęcie kubka" },
+  chocolate: { button: "Dodaj czekoladę", placeholder: "Rodzaj czekolady (np. Mleczna, Gorzka 70%, Biała z malinami)", photo: "Dodaj zdjęcie czekolady" },
 };
 
 // Stałe opcje specyfikacji — zaznaczane przy kolorze, pojawiają się na produkcie.
@@ -32,8 +57,10 @@ const EXTRA_INFO_OPTIONS = [
 const inputCls =
   "w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
 
-export function WariantyAdmin({ variants }: { variants: CupColorVariant[] }) {
+export function WariantyAdmin({ variants: allVariants }: { variants: CupColorVariant[] }) {
   const router = useRouter();
+  const [kind, setKind] = React.useState<VariantKind>("color");
+  const variants = allVariants.filter((v) => v.kind === kind);
   const [showAdd, setShowAdd] = React.useState(false);
   const [busy, setBusy] = React.useState<string | null>(null);
 
@@ -52,22 +79,47 @@ export function WariantyAdmin({ variants }: { variants: CupColorVariant[] }) {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Warianty kubków</h1>
+          <h1 className="text-2xl font-bold">Warianty</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Zarządzaj kolorami kubków — dodaj zdjęcie każdego koloru. Te warianty
-            będą dostępne do wyboru przy tworzeniu produktu.
+            {KIND_HINTS[kind]} Każda pozycja ma własny stan — gdy spadnie do 0,
+            na sklepie jest przygaszona i nie da się jej wybrać.
           </p>
         </div>
         {!showAdd && (
           <Button onClick={() => setShowAdd(true)} className="w-full sm:w-auto">
             <Plus className="h-4 w-4" />
-            Dodaj kolor
+            {ADD_LABELS[kind].button}
           </Button>
         )}
       </div>
 
+      {/* Zakładki rodzajów wariantów */}
+      <div className="flex flex-wrap gap-2">
+        {KIND_TABS.map((k) => {
+          const count = allVariants.filter((v) => v.kind === k).length;
+          return (
+            <button
+              key={k}
+              type="button"
+              onClick={() => { setKind(k); setShowAdd(false); }}
+              aria-pressed={kind === k}
+              className={`rounded-xl border-2 px-4 py-2 text-sm font-semibold transition ${
+                kind === k
+                  ? "border-primary bg-primary/10 text-primary"
+                  : "border-border hover:border-primary/50"
+              }`}
+            >
+              {VARIANT_KIND_LABELS[k].plural}
+              <span className="ml-1.5 text-xs font-normal text-muted-foreground">({count})</span>
+            </button>
+          );
+        })}
+      </div>
+
       {showAdd && (
         <AddVariantForm
+          key={kind}
+          kind={kind}
           onSaved={() => { setShowAdd(false); router.refresh(); }}
           onCancel={() => setShowAdd(false)}
         />
@@ -75,7 +127,7 @@ export function WariantyAdmin({ variants }: { variants: CupColorVariant[] }) {
 
       {variants.length === 0 && !showAdd && (
         <div className="rounded-2xl border border-dashed border-border bg-card p-10 text-center text-muted-foreground">
-          Brak wariantów. Dodaj pierwszy kolor kubka.
+          Brak pozycji w „{VARIANT_KIND_LABELS[kind].plural}". Kliknij „{ADD_LABELS[kind].button}".
         </div>
       )}
 
@@ -126,6 +178,7 @@ function VariantCard({
   const [savingDesc, setSavingDesc] = React.useState(false);
   const [descError, setDescError] = React.useState<string | null>(null);
   const descDirty = description.trim() !== (variant.description ?? "").trim();
+  const isAddon = variant.kind !== "color";
 
   async function saveDescription() {
     if (!descDirty) return;
@@ -317,9 +370,9 @@ function VariantCard({
         )}
       </div>
 
-      {/* Cena koloru (globalna) */}
+      {/* Cena koloru (globalna) / dopłata dodatku */}
       <div className="flex items-center justify-between border-t border-border/50 px-3 py-2 text-xs">
-        <span className="text-muted-foreground">Cena:</span>
+        <span className="text-muted-foreground">{isAddon ? "Dopłata:" : "Cena:"}</span>
         {editingPrice ? (
           <div className="flex items-center gap-1">
             <input
@@ -327,7 +380,7 @@ function VariantCard({
               inputMode="decimal"
               value={priceVal}
               onChange={(e) => setPriceVal(e.target.value)}
-              placeholder="bazowa"
+              placeholder={isAddon ? "w cenie" : "bazowa"}
               onKeyDown={(e) => {
                 if (e.key === "Enter") void savePrice();
                 if (e.key === "Escape") setEditingPrice(false);
@@ -345,7 +398,9 @@ function VariantCard({
             className="flex items-center gap-1 rounded px-1 hover:bg-muted"
           >
             <span className="font-semibold text-foreground">
-              {variant.price_grosze != null ? formatPrice(variant.price_grosze) : "bazowa"}
+              {variant.price_grosze != null
+                ? `${isAddon ? "+" : ""}${formatPrice(variant.price_grosze)}`
+                : isAddon ? "w cenie" : "bazowa"}
             </span>
             <Pencil className="h-2.5 w-2.5 text-muted-foreground" />
           </button>
@@ -410,7 +465,9 @@ function VariantCard({
             {descError ? (
               <span className="text-destructive">{descError}</span>
             ) : (
-              "Pojawi się na stronie produktu pod wyborem koloru."
+              isAddon
+                ? "Pojawi się na stronie produktu pod wyborem."
+                : "Pojawi się na stronie produktu pod wyborem koloru."
             )}
           </span>
           {descDirty && (
@@ -426,7 +483,8 @@ function VariantCard({
         </div>
       </div>
 
-      {/* Specyfikacja koloru — materiały + informacje dodatkowe */}
+      {/* Specyfikacja koloru — materiały + informacje dodatkowe (tylko kolory) */}
+      {!isAddon && (
       <div className="border-t border-border/50 px-3 py-3">
         <div className="mb-1.5 flex items-center justify-between">
           <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -477,13 +535,25 @@ function VariantCard({
           })}
         </div>
       </div>
+      )}
     </div>
   );
 }
 
 // ─── Formularz dodawania nowego wariantu ───────────────────────────────────
 
-function AddVariantForm({ onSaved, onCancel }: { onSaved: () => void; onCancel: () => void }) {
+function AddVariantForm({
+  kind,
+  onSaved,
+  onCancel,
+}: {
+  kind: VariantKind;
+  onSaved: () => void;
+  onCancel: () => void;
+}) {
+  const isAddon = kind !== "color";
+  const labels = ADD_LABELS[kind];
+  const [price, setPrice] = React.useState("");
   const [name, setName] = React.useState("");
   const [imageUrl, setImageUrl] = React.useState<string | null>(null);
   const [stockCount, setStockCount] = React.useState(0);
@@ -512,6 +582,9 @@ function AddVariantForm({ onSaved, onCancel }: { onSaved: () => void; onCancel: 
     e.preventDefault();
     if (!name.trim()) { setError("Nazwa jest wymagana."); return; }
     if (stockCount < 0) { setError("Ilość nie może być ujemna."); return; }
+    const rawPrice = price.replace(",", ".").trim();
+    const priceNum = rawPrice ? parseFloat(rawPrice) : NaN;
+    const priceGrosze = !isNaN(priceNum) && priceNum >= 0 ? Math.round(priceNum * 100) : null;
     setError(null);
     setSaving(true);
     try {
@@ -522,7 +595,9 @@ function AddVariantForm({ onSaved, onCancel }: { onSaved: () => void; onCancel: 
           name: name.trim(),
           imageUrl,
           stockCount,
+          priceGrosze,
           description: description.trim() || null,
+          kind,
         }),
       });
       if (!res.ok) {
@@ -538,7 +613,7 @@ function AddVariantForm({ onSaved, onCancel }: { onSaved: () => void; onCancel: 
 
   return (
     <form onSubmit={submit} className="rounded-2xl border border-primary/30 bg-card p-5 space-y-4">
-      <p className="text-sm font-semibold">Nowy kolor kubka</p>
+      <p className="text-sm font-semibold">Nowa pozycja — {VARIANT_KIND_LABELS[kind].single}</p>
 
       {/* Podgląd + upload */}
       <div className="flex items-center gap-4">
@@ -554,14 +629,14 @@ function AddVariantForm({ onSaved, onCancel }: { onSaved: () => void; onCancel: 
         <div className="flex-1 space-y-2">
           <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground hover:border-primary hover:text-foreground transition">
             {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-            {uploading ? "Wysyłanie..." : "Dodaj zdjęcie kubka"}
+            {uploading ? "Wysyłanie..." : labels.photo}
             <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => uploadImage(e.target.files)} />
           </label>
           <div className="space-y-2">
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Nazwa koloru (np. Biały, Czarny, Różowy)"
+              placeholder={labels.placeholder}
               required
               className={inputCls}
             />
@@ -573,12 +648,23 @@ function AddVariantForm({ onSaved, onCancel }: { onSaved: () => void; onCancel: 
               placeholder="Ilość na stanie"
               className={inputCls}
             />
+            <input
+              inputMode="decimal"
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+              placeholder={
+                isAddon
+                  ? "Dopłata w zł (puste = w cenie produktu)"
+                  : "Cena w zł (puste = cena bazowa produktu)"
+              }
+              className={inputCls}
+            />
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               maxLength={500}
               rows={2}
-              placeholder="Krótki opis (opcjonalnie) — pokaże się na stronie produktu pod wyborem koloru"
+              placeholder="Krótki opis (opcjonalnie) — pokaże się na stronie produktu pod wyborem"
               className={inputCls}
             />
           </div>
@@ -591,7 +677,7 @@ function AddVariantForm({ onSaved, onCancel }: { onSaved: () => void; onCancel: 
         <button type="button" onClick={onCancel} className="rounded-xl px-4 py-2 text-sm hover:bg-muted">Anuluj</button>
         <Button type="submit" disabled={saving || uploading}>
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-          Dodaj kolor
+          {labels.button}
         </Button>
       </div>
     </form>

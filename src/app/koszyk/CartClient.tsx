@@ -75,6 +75,7 @@ export function CartClient() {
         const stockItems = shopItems.map((item) => ({
           slug: item.productId.slice("shop:".length),
           variantId: item.variant?.color ?? null,
+          addonIds: item.variant?.addons ?? [],
         }));
         const res = await fetch("/api/shop-products/stock", {
           method: "POST",
@@ -140,7 +141,8 @@ export function CartClient() {
     if (typeof item.productId !== "string" || !item.productId.startsWith("shop:")) return 999;
     const slug = item.productId.slice("shop:".length);
     // Klucz: kolor → `${slug}:${color}`; brak wariantu → `${slug}:` (stan bazowy).
-    const key = `${slug}:${item.variant?.color ?? ""}`;
+    const addons = item.variant?.addons ?? [];
+    const key = `${slug}:${item.variant?.color ?? ""}${addons.length ? `+${addons.join(",")}` : ""}`;
     return stockMap[key] ?? 999;
   };
 

@@ -50,6 +50,7 @@ const bodySchema = z.object({
         label: z.string().max(300).optional(),
         variantColor: z.string().max(100).optional(),
         variantOptional: z.boolean().optional(),
+        addonIds: z.array(z.string().uuid()).max(10).optional(),
         quantity: z.number().int().min(1).max(999),
         unitPriceGr: z.number().int().min(0),
         previewUrl: z.string().url().optional().nullable(),
@@ -111,11 +112,12 @@ export async function POST(req: Request) {
   // Kolory — wspólny globalny stan per wariant (cup_color_variants.stock_count).
   const qtyByVariant = new Map<string, number>();
   for (const item of items) {
-    if (!item.productId.startsWith("shop:") || !item.variantColor) continue;
-    qtyByVariant.set(
-      item.variantColor,
-      (qtyByVariant.get(item.variantColor) ?? 0) + item.quantity,
-    );
+    if (!item.productId.startsWith("shop:")) continue;
+    // Kolor + dodatki (pudełko / kawa-herbata / kubek ozdobny) — każdy ma swój stan.
+    for (const id of [item.variantColor, ...(item.addonIds ?? [])]) {
+      if (!id) continue;
+      qtyByVariant.set(id, (qtyByVariant.get(id) ?? 0) + item.quantity);
+    }
   }
 
   for (const [variantId, qty] of qtyByVariant) {
@@ -127,7 +129,7 @@ export async function POST(req: Request) {
 
     if (readErr || !row) {
       return NextResponse.json(
-        { error: "Nie znaleziono wariantu koloru.", code: "OUT_OF_STOCK" },
+        { error: "Nie znaleziono wybranego wariantu.", code: "OUT_OF_STOCK" },
         { status: 400 },
       );
     }
@@ -379,6 +381,7 @@ export async function POST(req: Request) {
   // wyświetla je jako JEDNO zamówienie z wieloma pozycjami.
   const groupId = crypto.randomUUID();
 
+  const hasAddons = items.some((it) => (it.addonIds?.length ?? 0) > 0);
   const rows = items.map((it, idx) => ({
     user_id: user?.id ?? null,
     group_id: groupId,
@@ -396,6 +399,8 @@ export async function POST(req: Request) {
     // całej sesji Stripe (jednej transakcji).
     discount_code_id: idx === 0 ? discountCodeId : null,
     discount_grosze: idx === 0 ? discountGrosze : 0,
+    // Kolumna z migracji 0032 — wysyłamy tylko, gdy w koszyku są dodatki.
+    ...(hasAddons ? { addon_ids: it.addonIds ?? [] } : {}),
   }));
 
   // Goście nie mają sesji — musimy użyć service clienta, by ominąć RLS

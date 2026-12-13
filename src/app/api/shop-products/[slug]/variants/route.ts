@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { selectWithDescription } from "@/lib/cupVariants";
+import { ADDON_KINDS, selectWithDescription, type AddonKind, type ProductAddons } from "@/lib/cupVariants";
 
 export async function GET(
   _req: Request,
@@ -24,14 +24,19 @@ export async function GET(
   const selectedCupColors = (product.variants as any)?.cupColors as
     | Array<{ id: string; priceGrosze?: number | null }>
     | undefined;
-  const selectedIds = selectedCupColors?.map((c) => c.id) ?? [];
+  const colorIds = selectedCupColors?.map((c) => c.id) ?? [];
+  // Dodatki (pudełko / kawa-herbata / kubek ozdobny) — grupa wg konfiguracji produktu.
+  const addonCfg = ((product.variants as any)?.addons ?? {}) as ProductAddons;
+  const addonKindById = new Map<string, AddonKind>();
+  for (const k of ADDON_KINDS) for (const id of addonCfg[k] ?? []) addonKindById.set(id, k);
+  const selectedIds = [...new Set([...colorIds, ...addonKindById.keys()])];
   // Mapa cen custom per wariant (null = cena bazowa produktu)
   const priceMap = new Map<string, number | null>();
   selectedCupColors?.forEach((c) => priceMap.set(c.id, c.priceGrosze ?? null));
   
   // If admin didn't select any colors, return empty list
   if (selectedIds.length === 0) {
-    return NextResponse.json({ variants: [] });
+    return NextResponse.json({ variants: [], addons: {} });
   }
   
   // Get only the selected cup variants with global stock + global price
@@ -50,7 +55,7 @@ export async function GET(
 
   // Stan magazynowy = JEDEN wspólny stan globalny per kolor (cup_color_variants).
   // Produkty dzielące ten sam kolor korzystają z tej samej puli.
-  const variants = globalVariants?.map((item: any) => {
+  const mapped = globalVariants?.map((item: any) => {
     const globalStock = item.stock_count ?? 0;
 
     return {
@@ -69,6 +74,16 @@ export async function GET(
       globalStock, // For admin reference
     };
   }) ?? [];
-  
-  return NextResponse.json({ variants });
+
+  const colorSet = new Set(colorIds);
+  const variants = mapped.filter((v) => colorSet.has(v.id));
+  // Dodatki: cena = dopłata z globalnego wariantu (null = w cenie).
+  const addons: Partial<Record<AddonKind, typeof mapped>> = {};
+  for (const v of mapped) {
+    const k = addonKindById.get(v.id);
+    if (!k) continue;
+    (addons[k] ??= []).push(v);
+  }
+
+  return NextResponse.json({ variants, addons });
 }

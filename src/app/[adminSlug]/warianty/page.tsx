@@ -1,8 +1,8 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { WariantyAdmin, type CupColorVariant } from "./WariantyAdmin";
-import { selectWithDescription } from "@/lib/cupVariants";
+import { kindOf, selectWithDescription } from "@/lib/cupVariants";
 
-export const metadata = { title: "Warianty kubków" };
+export const metadata = { title: "Warianty" };
 
 export default async function WariantyPage() {
   const supabase = createSupabaseServerClient();
@@ -20,6 +20,7 @@ export default async function WariantyPage() {
     materials: (v.materials as string[] | null) ?? [],
     extra_info: (v.extra_info as string[] | null) ?? [],
     description: (v.description as string | null) ?? null,
+    kind: kindOf(v),
   }));
 
   return <WariantyAdmin variants={variants} />;

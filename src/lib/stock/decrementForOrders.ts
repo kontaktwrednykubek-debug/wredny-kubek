@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 type OrderRow = {
+  id?: string;
   product_id: string | null;
   variant_color: string | null;
   quantity: number | null;
@@ -29,6 +30,27 @@ export async function decrementStockForPaidOrders(
   // Agregacja: kolory per variant_color, produkty bez wariantu per slug.
   const qtyByVariant = new Map<string, number>();
   const qtyBySlug = new Map<string, number>();
+
+  // Dodatki (pudełko / kawa-herbata / kubek ozdobny) — orders.addon_ids.
+  // Pobierane osobno, żeby brak kolumny (stara baza) nie psuł zdejmowania stanu.
+  const ids = orderRows.map((o) => o.id).filter((v): v is string => !!v);
+  if (ids.length) {
+    const { data: addonRows, error: addonErr } = await service
+      .from("orders")
+      .select("id, addon_ids, quantity")
+      .in("id", ids);
+    if (addonErr) {
+      if (addonErr.code !== "42703") console.error("[stock] odczyt dodatków:", addonErr);
+    } else {
+      for (const r of (addonRows ?? []) as { addon_ids?: string[] | null; quantity: number | null }[]) {
+        const qty = r.quantity ?? 0;
+        if (qty <= 0) continue;
+        for (const id of r.addon_ids ?? []) {
+          qtyByVariant.set(id, (qtyByVariant.get(id) ?? 0) + qty);
+        }
+      }
+    }
+  }
   for (const o of orderRows) {
     const qty = o.quantity ?? 0;
     if (qty <= 0) continue;

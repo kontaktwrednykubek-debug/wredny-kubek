@@ -12,6 +12,7 @@ import { SaleBadge, salePercent } from "@/components/SaleBadge";
 import { DESIGN_VERSION_EVENT, type DesignVersionEventDetail } from "./ProductGalleryClient";
 import type { PromoCodePrice } from "@/lib/promo";
 import { PromoPrice } from "@/components/promo/PromoPrice";
+import { ADDON_KINDS, VARIANT_KIND_LABELS, type AddonKind } from "@/lib/cupVariants";
 
 type Variant = {
   id: string;
@@ -78,6 +79,9 @@ export function BuyNowSection({
   const router = useRouter();
   const add = useCart((state) => state.add);
   const [variants, setVariants] = React.useState<Variant[]>([]);
+  // Dodatki: pudełko → kawa/herbata → kubek ozdobny (każda grupa osobny wybór).
+  const [addonGroups, setAddonGroups] = React.useState<Partial<Record<AddonKind, Variant[]>>>({});
+  const [pickedAddons, setPickedAddons] = React.useState<Partial<Record<AddonKind, string>>>({});
   const [color, setColor] = React.useState<string | null>(null);
   // Pojemności od najmniejszej; domyślnie zaznaczona najmniejsza.
   const sortedCapacities = React.useMemo(
@@ -108,6 +112,7 @@ export function BuyNowSection({
       if (res.ok) {
         const data = await res.json();
         setVariants(data.variants || []);
+        setAddonGroups(data.addons || {});
       }
     } catch (err) {
       console.error("Failed to fetch variants:", err);
@@ -168,17 +173,48 @@ export function BuyNowSection({
     setColor(visible[0]?.id ?? null);
   }, [variants, inStockVariants, capacity, color, sortedCapacities]);
 
+  // Grupy dodatków, które produkt faktycznie ma (w stałej kolejności).
+  const activeAddonKinds = ADDON_KINDS.filter((k) => (addonGroups[k]?.length ?? 0) > 0);
+  // Auto-wybór dodatku: zostaje wybrany, dopóki jest na stanie; inaczej pierwszy dostępny.
+  React.useEffect(() => {
+    setPickedAddons((prev) => {
+      const next: Partial<Record<AddonKind, string>> = {};
+      for (const k of ADDON_KINDS) {
+        const list = addonGroups[k] ?? [];
+        if (!list.length) continue;
+        const cur = list.find((v) => v.id === prev[k] && v.stockCount > 0);
+        const id = cur?.id ?? list.find((v) => v.stockCount > 0)?.id;
+        if (id) next[k] = id;
+      }
+      return next;
+    });
+  }, [addonGroups]);
+  const selectedAddonList = activeAddonKinds
+    .map((k) => addonGroups[k]?.find((v) => v.id === pickedAddons[k]))
+    .filter((v): v is Variant => v != null);
+  // Grupa, w której wszystko się wyprzedało — zestawu nie da się skompletować.
+  const soldOutAddonKind = activeAddonKinds.find(
+    (k) => !(addonGroups[k] ?? []).some((v) => v.stockCount > 0),
+  );
+  const addonsComplete = selectedAddonList.length === activeAddonKinds.length;
+  const addonExtraGr = selectedAddonList.reduce((s, v) => s + (v.priceGrosze ?? 0), 0);
+  const addonMaxQty = selectedAddonList.reduce((m, v) => Math.min(m, v.stockCount), 999);
+
   // maxQty ZAWSZE limituje zakup do dostępnego stanu. Dla produktu bez wariantów
-  // stanem jest baseStock (pole „Ilość"); null = brak limitu.
-  const maxQty = hasColorVariants
-    ? (color ? (variants.find((v) => v.id === color)?.stockCount ?? 999) : 999)
-    : (baseStock ?? 999);
+  // stanem jest baseStock (pole „Ilość"); null = brak limitu. Dodatki też limitują.
+  const maxQty = Math.min(
+    addonMaxQty,
+    hasColorVariants
+      ? (color ? (variants.find((v) => v.id === color)?.stockCount ?? 999) : 999)
+      : (baseStock ?? 999),
+  );
 
   // Cena zależna od wybranego koloru — wariant może mieć cenę custom, inaczej cena bazowa.
   const selectedVariant = variants.find((v) => v.id === color);
 
   // Wyprzedane: produkt bez wariantów ze stanem 0, LUB wybrany kolor ma 0 szt.
   const isSoldOut =
+    soldOutAddonKind != null ||
     (!hasColorVariants && baseStock === 0) ||
     (hasColorVariants && (allSoldOut || (selectedVariant != null && selectedVariant.stockCount === 0)));
   // Mało sztuk (1–5): dla produktu bez wariantów (stan bazowy) lub wybranego koloru.
@@ -196,10 +232,12 @@ export function BuyNowSection({
   // Cena wyjściowa: cena wariantu (jeśli ma własną) albo bazowa produktu.
   const regularPriceGr =
     selectedVariant?.priceGrosze != null ? selectedVariant.priceGrosze : priceGrosze;
+  // Dopłaty za dodatki doliczamy po rabacie (wyprzedaż dotyczy samego produktu).
   const effectivePriceGr =
-    salePct != null
+    (salePct != null
       ? Math.round((regularPriceGr * salePriceGrosze!) / priceGrosze)
-      : regularPriceGr;
+      : regularPriceGr) + addonExtraGr;
+  const regularTotalGr = regularPriceGr + addonExtraGr;
 
   const buildLabel = () => {
     const variant = variants.find(v => v.id === color);
@@ -208,6 +246,10 @@ export function BuyNowSection({
     if (variant) parts.push(variant.name);
     // Pojemność dopisujemy, tylko gdy nie ma jej już w nazwie koloru.
     if (capacity && mlOf(variant?.name) == null) parts.push(capacity);
+    for (const k of activeAddonKinds) {
+      const a = addonGroups[k]?.find((v) => v.id === pickedAddons[k]);
+      if (a) parts.push(`${VARIANT_KIND_LABELS[k].single}: ${a.name}`);
+    }
     return parts.join(" - ");
   };
 
@@ -216,6 +258,8 @@ export function BuyNowSection({
     // Produkt z kolorami wymaga wyboru koloru; produkt bez wariantów — nie.
     const variant = hasColorVariants ? variants.find((v) => v.id === color) : null;
     if (hasColorVariants && !variant) return;
+    if (!addonsComplete) return;
+    const addonIds = selectedAddonList.map((a) => a.id);
 
     // Don't set maxQty - always fetch from database to prevent race conditions
     add({
@@ -227,11 +271,12 @@ export function BuyNowSection({
       quantity: qty,
       // size/design rozróżniają pozycje w koszyku (inna wersja = osobna pozycja).
       variant:
-        variant || capacity || selectedDesign
+        variant || capacity || selectedDesign || addonIds.length
           ? {
               color: variant?.id,
               size: capacities.length ? capacity ?? undefined : undefined,
               design: selectedDesign?.id,
+              addons: addonIds.length ? addonIds : undefined,
             }
           : undefined,
       // Produkt bez wariantów kolorów — brak koloru jest poprawny, koszyk go nie usuwa.
@@ -429,6 +474,88 @@ export function BuyNowSection({
           </div>
         )}
 
+      {/* Dodatki: pudełko prezentowe → kawa/herbata → kubek ozdobny */}
+      {activeAddonKinds.map((k) => {
+        const list = addonGroups[k] ?? [];
+        const picked = list.find((v) => v.id === pickedAddons[k]);
+        return (
+          <div key={k}>
+            <p className="mb-2 text-sm font-medium">
+              {VARIANT_KIND_LABELS[k].pick}:{" "}
+              <span className="text-muted-foreground">{picked?.name ?? "—"}</span>
+              {picked?.priceGrosze != null && picked.priceGrosze > 0 && (
+                <span className="ml-1 text-xs text-muted-foreground">
+                  (+{formatPrice(picked.priceGrosze)})
+                </span>
+              )}
+              {picked && showVariantStock && picked.stockCount > 0 && (
+                <span className="ml-2 text-xs font-normal text-muted-foreground">
+                  — {picked.stockCount} szt. dostępnych
+                </span>
+              )}
+            </p>
+            <div className="flex flex-wrap gap-3">
+              {list.map((a) => {
+                const out = a.stockCount <= 0;
+                const on = pickedAddons[k] === a.id;
+                return (
+                  <button
+                    key={a.id}
+                    type="button"
+                    disabled={out}
+                    onClick={() => setPickedAddons((prev) => ({ ...prev, [k]: a.id }))}
+                    title={out ? `${a.name} — brak na stanie` : a.name}
+                    aria-label={out ? `${a.name} — brak na stanie` : a.name}
+                    aria-pressed={on}
+                    className={`relative w-16 overflow-hidden rounded-lg border-2 text-left transition-all sm:w-20 ${
+                      out
+                        ? "cursor-not-allowed border-border opacity-40 grayscale"
+                        : on
+                        ? "border-primary ring-2 ring-primary/20"
+                        : "border-border hover:border-primary/50"
+                    }`}
+                  >
+                    <div className="relative aspect-square bg-muted">
+                      {a.imageUrl ? (
+                        <Image
+                          src={a.imageUrl}
+                          alt={a.name}
+                          fill
+                          className="object-cover"
+                          sizes="(max-width: 640px) 64px, 80px"
+                        />
+                      ) : (
+                        <div className="flex h-full items-center justify-center px-1 text-center text-[10px] text-muted-foreground">
+                          {a.name}
+                        </div>
+                      )}
+                      {out && (
+                        <span className="absolute inset-x-0 bottom-0 bg-black/60 py-0.5 text-center text-[10px] font-semibold text-white">
+                          brak
+                        </span>
+                      )}
+                    </div>
+                    <span className="block truncate px-1 py-0.5 text-[10px] font-medium leading-tight">
+                      {a.name}
+                    </span>
+                    {on && (
+                      <div className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-primary flex items-center justify-center">
+                        <Check className="h-3 w-3 text-primary-foreground" />
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            {picked?.description && (
+              <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
+                {picked.description}
+              </p>
+            )}
+          </div>
+        );
+      })}
+
       {/* Ilość */}
       <div className="space-y-2">
         <p className="text-sm font-medium">Ilość:</p>
@@ -466,7 +593,7 @@ export function BuyNowSection({
           <>
             <span className="flex items-baseline gap-2">
               <span className="text-lg text-muted-foreground line-through">
-                {formatPrice(regularPriceGr)}
+                {formatPrice(regularTotalGr)}
               </span>
               <span className="text-3xl font-extrabold text-rose-600">
                 {formatPrice(effectivePriceGr)}
@@ -503,7 +630,9 @@ export function BuyNowSection({
             Ktoś nie mógł się oprzeć i zgarnął ostatnią sztukę — zaraz wracamy! 🫣
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            {hasColorVariants
+            {soldOutAddonKind
+              ? `Skończyły się wszystkie pozycje w grupie „${VARIANT_KIND_LABELS[soldOutAddonKind].single}" — `
+              : hasColorVariants
               ? "Ten kolor właśnie się wyprzedał — wybierz inny powyżej albo "
               : "Ten kubek chwilowo zniknął z półki — "}
             <a href="/kontakt" className="font-semibold text-primary underline underline-offset-2">
@@ -518,7 +647,7 @@ export function BuyNowSection({
           <Button
             size="lg"
             onClick={() => handleAdd(false)}
-            disabled={(hasColorVariants && !color) || maxQty === 0}
+            disabled={(hasColorVariants && !color) || !addonsComplete || maxQty === 0}
             className="flex-1"
           >
             <ShoppingCart className="h-4 w-4" />
@@ -527,7 +656,7 @@ export function BuyNowSection({
           <Button
             size="lg"
             onClick={() => handleAdd(true)}
-            disabled={(hasColorVariants && !color) || maxQty === 0}
+            disabled={(hasColorVariants && !color) || !addonsComplete || maxQty === 0}
             variant="outline"
             className="flex-1"
           >

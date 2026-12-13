@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { z } from "zod";
-import { CUP_VARIANT_COLS, selectWithDescription } from "@/lib/cupVariants";
+import { selectWithDescription } from "@/lib/cupVariants";
 
 export async function GET() {
   const supabase = createSupabaseServerClient();
@@ -21,6 +21,7 @@ const postSchema = z.object({
   materials: z.array(z.string().min(1).max(60)).max(20).optional(),
   extraInfo: z.array(z.string().min(1).max(80)).max(20).optional(),
   description: z.string().max(500).nullable().optional(),
+  kind: z.enum(["color", "box", "drink", "mug", "chocolate"]).optional(),
 });
 
 export async function POST(req: Request) {
@@ -35,11 +36,11 @@ export async function POST(req: Request) {
   const parsed = postSchema.safeParse(json);
   if (!parsed.success) return NextResponse.json({ error: "bad_request" }, { status: 400 });
 
-  const { name, imageUrl, sortOrder, stockCount, priceGrosze, materials, extraInfo, description } = parsed.data;
+  const { name, imageUrl, sortOrder, stockCount, priceGrosze, materials, extraInfo, description, kind } = parsed.data;
   const { data, error } = await supabase
     .from("cup_color_variants")
-    .insert({ name, image_url: imageUrl ?? null, sort_order: sortOrder ?? 100, stock_count: stockCount ?? 0, price_grosze: priceGrosze ?? null, materials: materials ?? [], extra_info: extraInfo ?? [], ...(description?.trim() ? { description: description.trim() } : {}) })
-    .select(description?.trim() ? CUP_VARIANT_COLS : "id")
+    .insert({ name, image_url: imageUrl ?? null, sort_order: sortOrder ?? 100, stock_count: stockCount ?? 0, price_grosze: priceGrosze ?? null, materials: materials ?? [], extra_info: extraInfo ?? [], ...(description?.trim() ? { description: description.trim() } : {}), ...(kind && kind !== "color" ? { kind } : {}) })
+    .select("id")
     .single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ variant: data }, { status: 201 });

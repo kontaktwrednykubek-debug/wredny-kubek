@@ -16,7 +16,7 @@ export type CartItem = {
   previewUrl?: string;
   label: string;
   /** size = pojemność, design = ID wersji graficznej */
-  variant?: { color?: string; size?: string; design?: string };
+  variant?: { color?: string; size?: string; design?: string; addons?: string[] };
   // maxQty is NOT persisted - always fetched from database
   maxQty?: number;
   /** Pozycja dodana automatycznie przez promocję "kup X dostaniesz Y gratis" */
@@ -58,6 +58,11 @@ type CartState = {
   /** Wywoływany gdy promo zmienia się z zewnątrz (np. admin włączył/wyłączył) */
   resync: () => void;
 };
+
+/** Klucz wybranych dodatków (pudełko/kawa/kubek) — inny zestaw = osobna pozycja. */
+export function addonsKey(item: { variant?: CartItem["variant"] }): string {
+  return (item.variant?.addons ?? []).join(",");
+}
 
 /** Stały productId dla upsellu "Kubek w ciemno" (losowy wzór). */
 export const MYSTERY_MUG_ID = "mystery-mug";
@@ -133,7 +138,8 @@ export const useCart = create<CartState>()(
               (i.designId ?? null) === (item.designId ?? null) &&
               (i.variant?.color ?? null) === (item.variant?.color ?? null) &&
               (i.variant?.size ?? null) === (item.variant?.size ?? null) &&
-              (i.variant?.design ?? null) === (item.variant?.design ?? null),
+              (i.variant?.design ?? null) === (item.variant?.design ?? null) &&
+              addonsKey(i) === addonsKey(item),
           );
 
           let next: CartItem[];

@@ -31,6 +31,15 @@ const variantsSchema = z
     capacities: z.array(z.string()).optional(),
     sizes: z.array(z.string()).optional(),
     options: z.array(z.object({ label: z.string(), values: z.array(z.string()) })).optional(),
+    // Dodatki do wyboru (ID z cup_color_variants danego rodzaju).
+    addons: z
+      .object({
+        box: z.array(z.string().uuid()).max(50).optional(),
+        drink: z.array(z.string().uuid()).max(50).optional(),
+        mug: z.array(z.string().uuid()).max(50).optional(),
+        chocolate: z.array(z.string().uuid()).max(50).optional(),
+      })
+      .optional(),
     // Wersje graficzne: zdjęcie profilowe + zdjęcia dodatkowe per wersja.
     designs: z
       .array(

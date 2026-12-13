@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { z } from "zod";
-import { CUP_VARIANT_BASE_COLS, CUP_VARIANT_COLS } from "@/lib/cupVariants";
+import { CUP_VARIANT_BASE_COLS } from "@/lib/cupVariants";
 
 async function requireAdmin(supabase: ReturnType<typeof createSupabaseServerClient>) {
   const { data: { user } } = await supabase.auth.getUser();
@@ -44,7 +44,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     .from("cup_color_variants")
     .update(patch)
     .eq("id", params.id)
-    .select("description" in patch ? CUP_VARIANT_COLS : CUP_VARIANT_BASE_COLS)
+    .select("description" in patch ? `${CUP_VARIANT_BASE_COLS}, description` : CUP_VARIANT_BASE_COLS)
     .single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ variant: data });

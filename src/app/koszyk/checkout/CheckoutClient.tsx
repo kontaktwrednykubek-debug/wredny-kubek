@@ -374,6 +374,7 @@ export function CheckoutClient({
             productId: i.productId,
             label: i.label,
             variantColor: i.variant?.color,
+            addonIds: i.variant?.addons?.length ? i.variant.addons : undefined,
             variantOptional: i.variantOptional,
             quantity: i.quantity,
             unitPriceGr: i.unitPriceGr,

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-type StockRequestItem = { slug: string; variantId?: string | null };
+type StockRequestItem = { slug: string; variantId?: string | null; addonIds?: string[] };
 
 export async function POST(req: Request) {
   const supabase = createSupabaseServerClient();
@@ -14,9 +14,14 @@ export async function POST(req: Request) {
   // New format: items with slug (+ optional variantId) return the applicable stock.
   if (items && Array.isArray(items)) {
     // Kolory: stan globalny per wariant. Bez wariantu: stan bazowy z produktu.
-    const variantIds = items
-      .map(i => i.variantId)
-      .filter((v): v is string => typeof v === "string" && v.length > 0);
+    // Dodatki (pudełko / kawa-herbata / kubek ozdobny) mają stan w tej samej tabeli.
+    const variantIds = [
+      ...new Set(
+        items
+          .flatMap(i => [i.variantId, ...(Array.isArray(i.addonIds) ? i.addonIds : [])])
+          .filter((v): v is string => typeof v === "string" && v.length > 0),
+      ),
+    ];
     const baseSlugs = [
       ...new Set(items.filter(i => !i.variantId).map(i => i.slug)),
     ];
@@ -48,12 +53,15 @@ export async function POST(req: Request) {
     // Build stock map. Klucz: `${slug}:${variantId}` dla koloru,
     // `${slug}:` (pusty wariant) dla produktu bez wariantów.
     const stockMap: Record<string, number> = {};
+    // Z dodatkami klucz dostaje `+id1,id2`, a stan = minimum z produktu i dodatków.
     items.forEach(item => {
-      if (item.variantId) {
-        stockMap[`${item.slug}:${item.variantId}`] = globalMap.get(item.variantId) ?? 0;
-      } else {
-        stockMap[`${item.slug}:`] = baseMap.get(item.slug) ?? 999;
-      }
+      const addonIds = Array.isArray(item.addonIds) ? item.addonIds : [];
+      const base = item.variantId
+        ? globalMap.get(item.variantId) ?? 0
+        : baseMap.get(item.slug) ?? 999;
+      const stock = addonIds.reduce((m, id) => Math.min(m, globalMap.get(id) ?? 0), base);
+      const suffix = addonIds.length ? `+${addonIds.join(",")}` : "";
+      stockMap[`${item.slug}:${item.variantId ?? ""}${suffix}`] = stock;
     });
 
     return NextResponse.json({ stock: stockMap });

@@ -6,6 +6,13 @@ import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Loader2, Package, Pin, Plus, Star, Trash2, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DesignVersionsEditor, type DesignVersion } from "./DesignVersionsEditor";
+import {
+  ADDON_KINDS,
+  VARIANT_KIND_LABELS,
+  type AddonKind,
+  type ProductAddons,
+  type VariantKind,
+} from "@/lib/cupVariants";
 
 const MAX_IMAGES = 10;
 // Licznik popularności liczy zawsze z ostatnich 30 dni.
@@ -22,6 +29,8 @@ type CupColorVariant = {
   image_url: string | null;
   sort_order: number;
   stock_count: number;
+  price_grosze?: number | null;
+  kind?: VariantKind;
 };
 
 type Variants = {
@@ -30,6 +39,8 @@ type Variants = {
   capacities?: string[];
   sizes?: string[];
   designs?: DesignVersion[];
+  /** Dodatki do wyboru: pudełko → kawa/herbata → kubek ozdobny. */
+  addons?: ProductAddons;
 };
 
 export type ProductInitial = {
@@ -216,7 +227,25 @@ export function ProductForm({
       return map;
     },
   );
-  const [cupColorVariants, setCupColorVariants] = React.useState<CupColorVariant[]>([]);
+  const [allVariants, setAllVariants] = React.useState<CupColorVariant[]>([]);
+  // Kolory kubka = warianty rodzaju „color"; reszta to dodatki.
+  const cupColorVariants = React.useMemo(
+    () => allVariants.filter((v) => (v.kind ?? "color") === "color"),
+    [allVariants],
+  );
+  // Dodatki zaznaczone dla produktu, per grupa.
+  const [selectedAddons, setSelectedAddons] = React.useState<Record<AddonKind, string[]>>(() => ({
+    box: initial?.variants?.addons?.box ?? [],
+    drink: initial?.variants?.addons?.drink ?? [],
+    mug: initial?.variants?.addons?.mug ?? [],
+    chocolate: initial?.variants?.addons?.chocolate ?? [],
+  }));
+  function toggleAddon(kind: AddonKind, id: string) {
+    setSelectedAddons((prev) => ({
+      ...prev,
+      [kind]: prev[kind].includes(id) ? prev[kind].filter((x) => x !== id) : [...prev[kind], id],
+    }));
+  }
 
   // Wersje graficzne — ten sam produkt w kilku wersjach (każda z własnymi zdjęciami).
   const [hasDesigns, setHasDesigns] = React.useState<boolean>(
@@ -229,8 +258,8 @@ export function ProductForm({
   React.useEffect(() => {
     void fetch("/api/cup-variants")
       .then((r) => r.json())
-      .then((j) => setCupColorVariants(j.variants ?? []))
-      .catch(() => setCupColorVariants([]));
+      .then((j) => setAllVariants(j.variants ?? []))
+      .catch(() => setAllVariants([]));
   }, []);
 
   function toggleCupColor(id: string) {
@@ -388,6 +417,15 @@ export function ProductForm({
           return { id: v.id, name: v.name, imageUrl: v.image_url ?? "", priceGrosze };
         });
     }
+    // Dodatki — tylko istniejące pozycje danego rodzaju (usunięte znikają).
+    const addons: ProductAddons = {};
+    for (const k of ADDON_KINDS) {
+      const ids = selectedAddons[k].filter((id) =>
+        allVariants.some((v) => v.id === id && v.kind === k),
+      );
+      if (ids.length) addons[k] = ids;
+    }
+    if (Object.keys(addons).length) variants.addons = addons;
     if (hasDesigns && designs.length > 0) {
       const bad = designs.findIndex((d) => !d.name.trim() || !d.imageUrl);
       if (bad >= 0) {
@@ -1086,6 +1124,88 @@ export function ProductForm({
         </label>
         </>
         )}
+
+        {/* Dodatki: pudełko prezentowe → kawa/herbata → kubek ozdobny */}
+        <div className="space-y-4 rounded-xl border border-border/60 p-4">
+          <div>
+            <p className="text-sm font-medium">Dodatki do wyboru (zestaw)</p>
+            <p className="text-xs text-muted-foreground">
+              Zaznacz pozycje, które klient może wybrać do tego produktu. Każda grupa
+              z zaznaczonymi pozycjami pojawi się na stronie jako osobny wybór — po
+              kolei: pudełko, kawa/herbata, kubek ozdobny, czekolada. Dopłata i stan są ustawiane
+              w zakładce <strong>Warianty</strong>; pozycje z 0 szt. są na sklepie
+              przygaszone.
+            </p>
+          </div>
+          {ADDON_KINDS.map((k) => {
+            const options = allVariants.filter((v) => v.kind === k);
+            return (
+              <div key={k} className="space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {VARIANT_KIND_LABELS[k].plural}
+                  {selectedAddons[k].length > 0 && (
+                    <span className="ml-1.5 normal-case text-green-700">
+                      ({selectedAddons[k].length} zaznaczone)
+                    </span>
+                  )}
+                </p>
+                {options.length === 0 ? (
+                  <p className="text-xs italic text-muted-foreground">
+                    Brak pozycji. Dodaj je w panelu → Warianty → {VARIANT_KIND_LABELS[k].plural}.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
+                    {options.map((v) => {
+                      const selected = selectedAddons[k].includes(v.id);
+                      const outOfStock = v.stock_count === 0;
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() => toggleAddon(k, v.id)}
+                          aria-pressed={selected}
+                          className={`relative overflow-hidden rounded-xl border-2 transition ${
+                            selected
+                              ? "border-primary ring-2 ring-primary/30"
+                              : outOfStock
+                              ? "border-dashed border-destructive/40 opacity-70 hover:border-primary/50 hover:opacity-100"
+                              : "border-border hover:border-primary/50"
+                          }`}
+                        >
+                          <div className="relative aspect-square bg-muted">
+                            {v.image_url ? (
+                              <Image src={v.image_url} alt={v.name} fill className="object-cover" unoptimized />
+                            ) : (
+                              <div className="flex h-full items-center justify-center text-[10px] text-muted-foreground">
+                                Brak zdjęcia
+                              </div>
+                            )}
+                            {selected && (
+                              <div className="absolute inset-0 flex items-center justify-center bg-primary/20">
+                                <div className="rounded-full bg-primary p-1">
+                                  <svg className="h-3 w-3 text-white" viewBox="0 0 12 12" fill="none">
+                                    <path d="M2 6l3 3 5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                                  </svg>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                          <p className="px-1.5 py-1 text-center text-[11px] font-medium leading-tight">
+                            {v.name}
+                            <span className={`block text-[10px] ${outOfStock ? "font-semibold text-destructive" : "text-muted-foreground"}`}>
+                              {outOfStock ? "brak na stanie" : `${v.stock_count} szt.`}
+                              {v.price_grosze != null && v.price_grosze > 0 && ` · +${(v.price_grosze / 100).toFixed(2).replace(".", ",")} zł`}
+                            </span>
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
 
         {/* Wersje graficzne — niezależne od pojemności/kolorów */}
         <div className="space-y-3 rounded-xl border border-border/60 p-4">
