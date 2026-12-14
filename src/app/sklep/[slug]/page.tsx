@@ -125,7 +125,7 @@ export default async function ProductDetailsPage({
     .maybeSingle();
   const isBox = Boolean((boxRow as { is_box?: boolean } | null)?.is_box);
 
-  // Ile osób realnie kupiło (migracja 0035). Osobno — przed wgraniem migracji
+  // Ile sztuk realnie sprzedano (migracje 0035/0036). Osobno — przed wgraniem migracji
   // zapytanie zwróci błąd, a strona po prostu nie pokaże licznika.
   const { data: soldRow } = await supabase
     .from("shop_products")
@@ -211,8 +211,9 @@ export default async function ProductDetailsPage({
             </h1>
           </div>
 
-          {/* Licznik popularności */}
-          {product.show_view_counter && (
+          {/* Licznik popularności (wyświetlenia) — tylko dopóki nikt nie kupił.
+              Po pierwszej opłaconej sprzedaży zastępuje go „Sprzedano już X sztuk". */}
+          {product.show_view_counter && soldCount < 1 && (
             <ViewCounter productId={product.id} />
           )}
 
@@ -263,7 +264,7 @@ export default async function ProductDetailsPage({
             </p>
           )}
 
-          {/* Popularność — ile osób realnie kupiło (z opłaconych zamówień) */}
+          {/* Popularność — ile sztuk realnie sprzedano (z opłaconych zamówień) */}
           <SoldCount count={soldCount} />
 
           {/* Warianty + kup teraz */}
