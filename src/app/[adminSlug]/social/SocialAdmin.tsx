@@ -3,7 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Loader2, Plus, Trash2, Music2, Search, X, GripVertical } from "lucide-react";
+import { Loader2, Plus, Trash2, Music2, Search, X, GripVertical, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/utils";
 
@@ -98,6 +98,21 @@ export function SocialAdmin({ products }: { products: AdminProduct[] }) {
     setRows((prev) => prev.map((r) => (r.id === id ? { ...r, is_active: active } : r)));
   }
 
+  async function refreshTiktok(id: string) {
+    const res = await fetch(`/api/admin/tiktoks/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh: true }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      alert(data.error ?? "Nie udało się pobrać danych z TikToka.");
+      return;
+    }
+    await load();
+    router.refresh();
+  }
+
   async function updateProducts(id: string, slugs: string[]) {
     await fetch(`/api/admin/tiktoks/${id}`, {
       method: "PATCH",
@@ -175,6 +190,7 @@ export function SocialAdmin({ products }: { products: AdminProduct[] }) {
               onRemove={() => removeTiktok(row.id)}
               onToggle={(a) => toggleActive(row.id, a)}
               onUpdateProducts={(slugs) => updateProducts(row.id, slugs)}
+              onRefresh={() => refreshTiktok(row.id)}
             />
           ))}
         </div>
@@ -189,14 +205,17 @@ function TikTokCard({
   onRemove,
   onToggle,
   onUpdateProducts,
+  onRefresh,
 }: {
   row: TikTokRow;
   products: AdminProduct[];
   onRemove: () => void;
   onToggle: (active: boolean) => void;
   onUpdateProducts: (slugs: string[]) => void;
+  onRefresh: () => Promise<void>;
 }) {
   const [editing, setEditing] = React.useState(false);
+  const [refreshing, setRefreshing] = React.useState(false);
   const [selected, setSelected] = React.useState<string[]>(row.products.map((p) => p.slug));
 
   return (
@@ -282,6 +301,24 @@ function TikTokCard({
           />
           Aktywny
         </label>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={refreshing}
+          title="Pobierz ponownie miniaturę i opis z TikToka"
+          onClick={async () => {
+            setRefreshing(true);
+            try {
+              await onRefresh();
+            } finally {
+              setRefreshing(false);
+            }
+          }}
+          className="gap-1"
+        >
+          {refreshing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+          Pobierz ponownie
+        </Button>
         <Button variant="outline" size="sm" onClick={onRemove} className="gap-1 text-red-600 hover:bg-red-50">
           <Trash2 className="h-3.5 w-3.5" /> Usuń
         </Button>

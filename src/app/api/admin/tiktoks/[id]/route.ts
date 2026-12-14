@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
+import { fetchTikTokOembed } from "@/lib/tiktok";
+import { storeTikTokThumbnail } from "@/lib/tiktokThumbnail";
 
 export const runtime = "nodejs";
 
@@ -30,6 +32,39 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   const allowed = ["is_active", "sort_order", "title"] as const;
   const patch: Record<string, unknown> = {};
   for (const key of allowed) if (key in body) patch[key] = body[key];
+
+  // Ponowne pobranie metadanych (miniatura, opis, autor) z TikToka.
+  if (body.refresh === true) {
+    const { data: row, error: readErr } = await supabase
+      .from("tiktoks")
+      .select("tiktok_url")
+      .eq("id", params.id)
+      .maybeSingle();
+    if (readErr || !row) {
+      return NextResponse.json({ error: readErr?.message ?? "Nie znaleziono filmu." }, { status: 404 });
+    }
+    let meta;
+    try {
+      meta = await fetchTikTokOembed(row.tiktok_url as string);
+    } catch (err) {
+      return NextResponse.json(
+        { error: err instanceof Error ? err.message : "Nie udało się pobrać danych z TikToka." },
+        { status: 400 },
+      );
+    }
+    if (!meta.thumbnailUrl && !meta.title) {
+      return NextResponse.json(
+        { error: "TikTok nie zwrócił miniatury ani opisu. Spróbuj ponownie za chwilę." },
+        { status: 502 },
+      );
+    }
+    patch.tiktok_url = meta.canonicalUrl;
+    patch.video_id = meta.videoId;
+    if (meta.title) patch.title = meta.title;
+    if (meta.author) patch.author = meta.author;
+    const thumb = await storeTikTokThumbnail(meta.thumbnailUrl, meta.videoId);
+    if (thumb) patch.thumbnail_url = thumb;
+  }
 
   if (Object.keys(patch).length > 0) {
     const { error } = await supabase.from("tiktoks").update(patch).eq("id", params.id);

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { fetchTikTokOembed } from "@/lib/tiktok";
+import { storeTikTokThumbnail } from "@/lib/tiktokThumbnail";
 
 export const runtime = "nodejs";
 
@@ -18,40 +19,6 @@ async function requireAdmin() {
     .maybeSingle();
   if (profile?.role !== "ADMIN") return null;
   return user;
-}
-
-/**
- * Pobiera miniaturę z TikToka i zapisuje ją na stałe w Supabase Storage,
- * żeby nie zniknęła gdy TikTok wygasi tymczasowy URL. Zwraca publiczny URL
- * lub null gdy się nie uda (wtedy używamy oryginalnego URL jako fallback).
- */
-async function storeThumbnail(
-  thumbnailUrl: string | null,
-  videoId: string,
-): Promise<string | null> {
-  if (!thumbnailUrl) return null;
-  try {
-    const res = await fetch(thumbnailUrl, { signal: AbortSignal.timeout(10_000) });
-    if (!res.ok) return thumbnailUrl;
-    const buffer = Buffer.from(await res.arrayBuffer());
-    const contentType = res.headers.get("content-type") ?? "image/jpeg";
-    const ext = contentType.includes("png") ? "png" : contentType.includes("webp") ? "webp" : "jpg";
-    const path = `tiktoks/${videoId}-${Date.now()}.${ext}`;
-
-    const supabase = createSupabaseServiceClient();
-    const { error } = await supabase.storage
-      .from("shop-products")
-      .upload(path, buffer, { contentType, cacheControl: "31536000", upsert: true });
-    if (error) {
-      console.error("[tiktoks] thumbnail upload failed:", error);
-      return thumbnailUrl; // fallback do oryginalnego URL
-    }
-    const { data } = supabase.storage.from("shop-products").getPublicUrl(path);
-    return data.publicUrl;
-  } catch (err) {
-    console.error("[tiktoks] storeThumbnail error:", err);
-    return thumbnailUrl;
-  }
 }
 
 export async function GET() {
@@ -113,7 +80,7 @@ export async function POST(req: NextRequest) {
   }
 
   // 2. Zapisz miniaturę na stałe
-  const thumbnailUrl = await storeThumbnail(oembed.thumbnailUrl, oembed.videoId);
+  const thumbnailUrl = await storeTikTokThumbnail(oembed.thumbnailUrl, oembed.videoId);
 
   // 3. Ustal sort_order na koniec listy
   const supabase = createSupabaseServiceClient();
@@ -129,7 +96,7 @@ export async function POST(req: NextRequest) {
   const { data: tiktok, error } = await supabase
     .from("tiktoks")
     .insert({
-      tiktok_url: tiktok_url.trim(),
+      tiktok_url: oembed.canonicalUrl,
       video_id: oembed.videoId,
       thumbnail_url: thumbnailUrl,
       title: oembed.title,

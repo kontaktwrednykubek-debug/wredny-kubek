@@ -32,14 +32,90 @@ function parseVideoIdFromHtml(html: string): string | null {
   return m ? m[1] : null;
 }
 
+const BROWSER_UA =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
+
 /**
- * Pobiera metadane filmu z oEmbed API TikToka.
- * Rzuca błędem gdy link jest nieprawidłowy lub film niedostępny.
+ * Sprowadza link do postaci kanonicznej: https://www.tiktok.com/@konto/video/ID
+ * — bez query stringa (?lang=, ?is_from_webapp=, ?_r= itd.) i bez #hash.
+ * Skrócone linki (vm.tiktok.com/…, tiktok.com/t/…) rozwija przez przekierowanie.
  */
-export async function fetchTikTokOembed(url: string): Promise<TikTokOembed> {
+export async function normalizeTikTokUrl(input: string): Promise<string> {
+  let url = input.trim();
+  if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
+
+  if (!parseVideoIdFromUrl(url)) {
+    // Skrócony link — TikTok przekierowuje na pełny adres filmu.
+    try {
+      const res = await fetch(url, {
+        redirect: "follow",
+        headers: { "User-Agent": BROWSER_UA },
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (res.url) url = res.url;
+    } catch {
+      // zostawiamy link jak jest — oEmbed spróbuje go rozwiązać sam
+    }
+  }
+
+  try {
+    const u = new URL(url);
+    const id = parseVideoIdFromUrl(u.pathname);
+    const user = u.pathname.match(/\/@([^/]+)/)?.[1];
+    if (id && user) return `https://www.tiktok.com/@${user}/video/${id}`;
+    u.search = "";
+    u.hash = "";
+    return u.toString();
+  } catch {
+    return url;
+  }
+}
+
+type PageMeta = { title: string | null; author: string | null; thumbnailUrl: string | null };
+
+/**
+ * Zapasowe źródło metadanych: JSON __UNIVERSAL_DATA_FOR_REHYDRATION__ ze strony filmu.
+ * Od końca 2026 oEmbed TikToka zwraca tylko iframe — bez tytułu, autora i miniatury.
+ */
+async function fetchTikTokPageMeta(canonicalUrl: string): Promise<PageMeta | null> {
+  try {
+    const res = await fetch(canonicalUrl, {
+      headers: { "User-Agent": BROWSER_UA, "Accept-Language": "pl-PL,pl;q=0.9" },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) return null;
+    const html = await res.text();
+    const m = html.match(
+      /<script[^>]*id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)<\/script>/,
+    );
+    if (!m) return null;
+    const data = JSON.parse(m[1]);
+    const item = data?.__DEFAULT_SCOPE__?.["webapp.video-detail"]?.itemInfo?.itemStruct;
+    if (!item) return null;
+    const v = item.video ?? {};
+    return {
+      title: typeof item.desc === "string" && item.desc.trim() ? item.desc.trim() : null,
+      author: item.author?.nickname || item.author?.uniqueId || null,
+      thumbnailUrl: v.originCover || v.cover || v.dynamicCover || null,
+    };
+  } catch (err) {
+    console.error("[tiktok] page meta fallback failed:", err);
+    return null;
+  }
+}
+
+/**
+ * Pobiera metadane filmu: najpierw oEmbed, a gdy brakuje tytułu / miniatury —
+ * dociąga je ze strony filmu. Rzuca błędem gdy link jest nieprawidłowy lub film niedostępny.
+ * Zwraca też `canonicalUrl` (link bez parametrów), który zapisujemy w bazie.
+ */
+export async function fetchTikTokOembed(
+  rawUrl: string,
+): Promise<TikTokOembed & { canonicalUrl: string }> {
+  const url = await normalizeTikTokUrl(rawUrl);
   const endpoint = `https://www.tiktok.com/oembed?url=${encodeURIComponent(url)}`;
   const res = await fetch(endpoint, {
-    headers: { "User-Agent": "Mozilla/5.0 (compatible; WrednyKubek/1.0)" },
+    headers: { "User-Agent": BROWSER_UA },
     // oEmbed czasem wolno odpowiada — dajemy rozsądny timeout przez AbortSignal
     signal: AbortSignal.timeout(10_000),
   });
@@ -55,10 +131,13 @@ export async function fetchTikTokOembed(url: string): Promise<TikTokOembed> {
     author_name?: string;
     thumbnail_url?: string;
     html?: string;
+    embed_product_id?: string;
   };
 
   const videoId =
-    parseVideoIdFromUrl(url) ?? (data.html ? parseVideoIdFromHtml(data.html) : null);
+    parseVideoIdFromUrl(url) ??
+    (data.embed_product_id && /^\d{6,25}$/.test(data.embed_product_id) ? data.embed_product_id : null) ??
+    (data.html ? parseVideoIdFromHtml(data.html) : null);
 
   if (!videoId) {
     throw new Error(
@@ -66,12 +145,20 @@ export async function fetchTikTokOembed(url: string): Promise<TikTokOembed> {
     );
   }
 
-  return {
-    videoId,
-    title: data.title ?? null,
-    author: data.author_name ?? null,
-    thumbnailUrl: data.thumbnail_url ?? null,
-  };
+  let title = data.title?.trim() || null;
+  let author = data.author_name?.trim() || null;
+  let thumbnailUrl = data.thumbnail_url || null;
+
+  if (!title || !author || !thumbnailUrl) {
+    const page = await fetchTikTokPageMeta(url);
+    if (page) {
+      title ??= page.title;
+      author ??= page.author;
+      thumbnailUrl ??= page.thumbnailUrl;
+    }
+  }
+
+  return { videoId, title, author, thumbnailUrl, canonicalUrl: url };
 }
 
 /**
