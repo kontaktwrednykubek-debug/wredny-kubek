@@ -255,7 +255,6 @@ export default async function ProductDetailsPage({
                 {formatPrice(product.price_grosze)}
               </p>
             ))}
-          {product.category === "merch" && <SoldCount count={soldCount} />}
 
           {/* Krótki opis */}
           {product.description && (
@@ -263,6 +262,9 @@ export default async function ProductDetailsPage({
               {product.description}
             </p>
           )}
+
+          {/* Popularność — ile osób realnie kupiło (z opłaconych zamówień) */}
+          <SoldCount count={soldCount} />
 
           {/* Warianty + kup teraz */}
           {product.category === "merch" ? (
@@ -298,7 +300,6 @@ export default async function ProductDetailsPage({
                 baseStock={baseStock}
                 promoCode={promoCode}
                 isBox={isBox}
-                soldCount={soldCount}
               />
             </React.Suspense>
           )}

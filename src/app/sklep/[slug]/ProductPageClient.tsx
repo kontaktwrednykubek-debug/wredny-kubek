@@ -25,7 +25,6 @@ export function ProductPageClient({
   baseStock,
   promoCode = null,
   isBox = false,
-  soldCount = 0,
 }: {
   slug: string;
   title: string;
@@ -38,7 +37,6 @@ export function ProductPageClient({
   baseStock?: number | null;
   promoCode?: PromoCodePrice | null;
   isBox?: boolean;
-  soldCount?: number;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -106,7 +104,6 @@ export function ProductPageClient({
       baseStock={baseStock}
       promoCode={promoCode}
       isBox={isBox}
-      soldCount={soldCount}
     />
   );
 }

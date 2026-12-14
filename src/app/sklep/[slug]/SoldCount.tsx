@@ -1,4 +1,4 @@
-import { Users } from "lucide-react";
+import { Flame } from "lucide-react";
 
 /** 1 osoba kupiła · 2–4 osoby kupiły · 5+ osób kupiło (22, 23, 24 → kupiły). */
 function pluralKupilo(n: number): string {
@@ -17,12 +17,12 @@ function pluralKupilo(n: number): string {
 export function SoldCount({ count }: { count: number }) {
   if (!count || count < 1) return null;
   return (
-    <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-      <Users className="h-4 w-4 shrink-0" />
+    <div className="inline-flex w-fit items-center gap-2 rounded-full bg-rose-500/10 px-3 py-1.5 text-sm font-medium text-rose-600 ring-1 ring-rose-500/30 dark:text-rose-400">
+      <Flame className="h-4 w-4 shrink-0 fill-rose-500/20" />
       <span>
-        <strong className="font-semibold text-foreground">{count}</strong>{" "}
+        <strong className="font-extrabold">{count}</strong>{" "}
         {pluralKupilo(count)} ten produkt
       </span>
-    </p>
+    </div>
   );
 }

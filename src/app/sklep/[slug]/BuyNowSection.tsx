@@ -12,7 +12,6 @@ import { SaleBadge, salePercent } from "@/components/SaleBadge";
 import { DESIGN_VERSION_EVENT, type DesignVersionEventDetail } from "./ProductGalleryClient";
 import type { PromoCodePrice } from "@/lib/promo";
 import { PromoPrice } from "@/components/promo/PromoPrice";
-import { SoldCount } from "./SoldCount";
 import { ADDON_KINDS, VARIANT_KIND_LABELS, type AddonKind } from "@/lib/cupVariants";
 
 type Variant = {
@@ -63,7 +62,6 @@ export function BuyNowSection({
   baseStock = null,
   promoCode = null,
   isBox = false,
-  soldCount = 0,
 }: {
   slug: string;
   title: string;
@@ -77,8 +75,6 @@ export function BuyNowSection({
   promoCode?: PromoCodePrice | null;
   /** Wredny Boks — wysyłka wliczona w cenę (osobna przesyłka). */
   isBox?: boolean;
-  /** Ile różnych osób opłaciło ten produkt (z bazy, nie wpisywane ręcznie). */
-  soldCount?: number;
 }) {
   const router = useRouter();
   const add = useCart((state) => state.add);
@@ -616,9 +612,6 @@ export function BuyNowSection({
           </span>
         )}
       </div>
-
-      {/* Popularność — ile osób realnie kupiło (jak „X osób kupiło tę ofertę") */}
-      <SoldCount count={soldCount} />
 
       {/* Mało sztuk — zachęta do szybkiego zakupu */}
       {lowStock != null && (
