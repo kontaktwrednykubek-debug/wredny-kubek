@@ -10,6 +10,7 @@ import { BackLink } from "@/components/BackLink";
 import { formatPrice } from "@/lib/utils";
 import { ProductGalleryClient } from "./ProductGalleryClient";
 import { ProductPageClient } from "./ProductPageClient";
+import { SoldCount } from "./SoldCount";
 import { ViewCounter } from "./ViewCounter";
 import { RelatedProducts } from "./RelatedProducts";
 import { WrednyChatButton } from "./WrednyChatButton";
@@ -123,6 +124,15 @@ export default async function ProductDetailsPage({
     .eq("slug", params.slug)
     .maybeSingle();
   const isBox = Boolean((boxRow as { is_box?: boolean } | null)?.is_box);
+
+  // Ile osób realnie kupiło (migracja 0035). Osobno — przed wgraniem migracji
+  // zapytanie zwróci błąd, a strona po prostu nie pokaże licznika.
+  const { data: soldRow } = await supabase
+    .from("shop_products")
+    .select("sold_count")
+    .eq("slug", params.slug)
+    .maybeSingle();
+  const soldCount = Number((soldRow as { sold_count?: number } | null)?.sold_count ?? 0);
 
   // Bramka 18+: jeśli produkt należy do JAKIEJKOLWIEK kategorii dla dorosłych
   // (flaga is_adult lub nazwa/slug 18/wulgar/doros) — pokaż klauzulę wieku.
@@ -245,6 +255,7 @@ export default async function ProductDetailsPage({
                 {formatPrice(product.price_grosze)}
               </p>
             ))}
+          {product.category === "merch" && <SoldCount count={soldCount} />}
 
           {/* Krótki opis */}
           {product.description && (
@@ -287,6 +298,7 @@ export default async function ProductDetailsPage({
                 baseStock={baseStock}
                 promoCode={promoCode}
                 isBox={isBox}
+                soldCount={soldCount}
               />
             </React.Suspense>
           )}
