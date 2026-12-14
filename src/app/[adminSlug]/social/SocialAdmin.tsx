@@ -113,6 +113,67 @@ export function SocialAdmin({ products }: { products: AdminProduct[] }) {
     router.refresh();
   }
 
+  // ── Zmiana kolejności: przytrzymaj uchwyt ⋮⋮ i przeciągnij ──
+  const [dragId, setDragId] = React.useState<string | null>(null);
+  const cardRefs = React.useRef(new Map<string, HTMLDivElement>());
+  const rowsRef = React.useRef(rows);
+  rowsRef.current = rows;
+
+  function startDrag(id: string, e: React.PointerEvent) {
+    e.preventDefault();
+    setDragId(id);
+    const before = rowsRef.current.map((r) => r.id).join(",");
+
+    const onMove = (ev: PointerEvent) => {
+      const list = rowsRef.current;
+      const from = list.findIndex((r) => r.id === id);
+      if (from < 0) return;
+      // Docelowa pozycja = liczba innych kart, których środek jest nad kursorem.
+      let to = 0;
+      for (const r of list) {
+        if (r.id === id) continue;
+        const el = cardRefs.current.get(r.id);
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (ev.clientY > rect.top + rect.height / 2) to++;
+      }
+      if (to !== from) {
+        const next = [...list];
+        const [moved] = next.splice(from, 1);
+        next.splice(to, 0, moved);
+        rowsRef.current = next;
+        setRows(next);
+      }
+    };
+
+    const onUp = async () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      setDragId(null);
+      const list = rowsRef.current;
+      if (list.map((r) => r.id).join(",") === before) return;
+      const changed = list
+        .map((r, idx) => ({ r, idx }))
+        .filter(({ r, idx }) => r.sort_order !== idx);
+      setRows(list.map((r, idx) => ({ ...r, sort_order: idx })));
+      await Promise.all(
+        changed.map(({ r, idx }) =>
+          fetch(`/api/admin/tiktoks/${r.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sort_order: idx }),
+          }),
+        ),
+      );
+      router.refresh();
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+  }
+
   async function updateProducts(id: string, slugs: string[]) {
     await fetch(`/api/admin/tiktoks/${id}`, {
       method: "PATCH",
@@ -182,10 +243,19 @@ export function SocialAdmin({ products }: { products: AdminProduct[] }) {
           <p className="text-sm text-muted-foreground">
             Filmów: <span className="font-semibold text-foreground">{rows.length}</span>
           </p>
+          <p className="text-xs text-muted-foreground">
+            Przytrzymaj ⋮⋮ i przeciągnij, żeby zmienić kolejność w karuzeli.
+          </p>
           {rows.map((row) => (
             <TikTokCard
               key={row.id}
               row={row}
+              dragging={dragId === row.id}
+              cardRef={(el) => {
+                if (el) cardRefs.current.set(row.id, el);
+                else cardRefs.current.delete(row.id);
+              }}
+              onDragStart={(e) => startDrag(row.id, e)}
               products={products}
               onRemove={() => removeTiktok(row.id)}
               onToggle={(a) => toggleActive(row.id, a)}
@@ -201,6 +271,9 @@ export function SocialAdmin({ products }: { products: AdminProduct[] }) {
 
 function TikTokCard({
   row,
+  dragging,
+  cardRef,
+  onDragStart,
   products,
   onRemove,
   onToggle,
@@ -208,6 +281,9 @@ function TikTokCard({
   onRefresh,
 }: {
   row: TikTokRow;
+  dragging: boolean;
+  cardRef: (el: HTMLDivElement | null) => void;
+  onDragStart: (e: React.PointerEvent) => void;
   products: AdminProduct[];
   onRemove: () => void;
   onToggle: (active: boolean) => void;
@@ -220,11 +296,22 @@ function TikTokCard({
 
   return (
     <div
-      className={`flex flex-col gap-4 rounded-2xl border p-4 sm:flex-row ${
+      ref={cardRef}
+      className={`relative flex flex-col gap-4 rounded-2xl border p-4 pl-10 transition-shadow sm:flex-row ${
         row.is_active ? "border-border bg-card" : "border-border bg-muted/40 opacity-70"
-      }`}
+      } ${dragging ? "z-10 border-primary shadow-lg ring-2 ring-primary/40" : ""}`}
     >
-      <GripVertical className="hidden h-5 w-5 shrink-0 self-center text-muted-foreground sm:block" />
+      <button
+        type="button"
+        onPointerDown={onDragStart}
+        aria-label="Przeciągnij, żeby zmienić kolejność"
+        title="Przeciągnij, żeby zmienić kolejność"
+        className={`absolute inset-y-0 left-0 flex w-9 touch-none select-none items-center justify-center rounded-l-2xl text-muted-foreground hover:bg-muted/60 hover:text-foreground ${
+          dragging ? "cursor-grabbing" : "cursor-grab"
+        }`}
+      >
+        <GripVertical className="h-5 w-5" />
+      </button>
 
       {/* Miniatura */}
       <div className="relative h-32 w-20 shrink-0 overflow-hidden rounded-xl bg-muted">
