@@ -4,6 +4,7 @@ import * as React from "react";
 import { Check, X, Trash2, Star, ImageIcon, ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 
 type Review = {
   id: string;
@@ -31,7 +32,13 @@ function StarDisplay({ rating }: { rating: number }) {
 }
 
 export function ReviewsAdminClient({ initialReviews }: { initialReviews: Review[] }) {
+  const router = useRouter();
   const [reviews, setReviews] = React.useState<Review[]>(initialReviews);
+  // Po router.refresh() serwer przysyła świeżą listę — przejmij ją, żeby stan
+  // klienta nie rozjeżdżał się z bazą.
+  React.useEffect(() => {
+    setReviews(initialReviews);
+  }, [initialReviews]);
   const [filter, setFilter] = React.useState<"all" | "pending" | "approved">("pending");
   const [expandedImage, setExpandedImage] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState<Record<string, boolean>>({});
@@ -57,6 +64,7 @@ export function ReviewsAdminClient({ initialReviews }: { initialReviews: Review[
       setReviews((prev) =>
         prev.map((r) => (r.id === id ? { ...r, is_approved: approve } : r))
       );
+      router.refresh();
     } catch {
       alert("Brak połączenia — spróbuj ponownie.");
     } finally {
@@ -75,6 +83,9 @@ export function ReviewsAdminClient({ initialReviews }: { initialReviews: Review[
         return;
       }
       setReviews((prev) => prev.filter((r) => r.id !== id));
+      // Unieważnia cache routera Next (30 s dla stron dynamicznych) — bez tego
+      // powrót na tę stronę z menu pokazywał usuniętą opinię jeszcze raz.
+      router.refresh();
     } catch {
       alert("Brak połączenia — spróbuj ponownie.");
     } finally {

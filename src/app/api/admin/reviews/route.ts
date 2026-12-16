@@ -16,6 +16,13 @@ async function requireAdmin() {
   return profile?.role === "ADMIN" ? user : null;
 }
 
+// Odświeża cache stron, które pokazują opinie lub ocenę produktu.
+function revalidateReviewPages(productSlug: string | null) {
+  revalidatePath("/opinie");
+  revalidatePath("/[adminSlug]/opinie", "page");
+  if (productSlug) revalidatePath(`/sklep/${productSlug}`);
+}
+
 // GET /api/admin/reviews — all reviews (pending + approved)
 export async function GET(request: NextRequest) {
   const admin = await requireAdmin();
@@ -61,7 +68,7 @@ export async function PATCH(request: NextRequest) {
     await service.rpc("refresh_product_rating", { p_slug: data.product_slug });
   }
 
-  revalidatePath("/opinie");
+  revalidateReviewPages(data.product_slug);
   return NextResponse.json({ ok: true });
 }
 
@@ -75,19 +82,26 @@ export async function DELETE(request: NextRequest) {
 
   const service = createSupabaseServiceClient();
 
-  const { data: review } = await service
+  // .select() zwraca faktycznie usunięte wiersze — bez tego DELETE, który nic
+  // nie skasował (zły id, RLS, zły klucz), wyglądałby na sukces.
+  const { data: deleted, error } = await service
     .from("product_reviews")
-    .select("product_slug")
+    .delete()
     .eq("id", id)
-    .single();
-
-  const { error } = await service.from("product_reviews").delete().eq("id", id);
+    .select("id, product_slug");
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-
-  if (review?.product_slug) {
-    await service.rpc("refresh_product_rating", { p_slug: review.product_slug });
+  if (!deleted || deleted.length === 0) {
+    return NextResponse.json(
+      { error: "Opinia nie została usunięta (nie znaleziono jej w bazie)." },
+      { status: 404 },
+    );
   }
 
-  revalidatePath("/opinie");
+  const productSlug = deleted[0].product_slug;
+  if (productSlug) {
+    await service.rpc("refresh_product_rating", { p_slug: productSlug });
+  }
+
+  revalidateReviewPages(productSlug);
   return NextResponse.json({ ok: true });
 }
