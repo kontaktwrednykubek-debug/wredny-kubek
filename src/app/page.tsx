@@ -46,7 +46,7 @@ export default async function HomePage() {
       .order("sort_order", { ascending: true }),
     supabase
       .from("shop_products")
-      .select("category, images")
+      .select("slug, category, categories, images, variants, specs")
       .eq("is_published", true)
       .order("created_at", { ascending: false }),
     supabase
@@ -111,14 +111,30 @@ export default async function HomePage() {
       childrenMap.set(c.parent_id as string, arr);
     }
   }
-  const productsByCat = new Map<string, string[]>();
+  // Produkt może należeć do wielu kategorii (tablica `categories`), tak samo
+  // jak w sklepie — liczymy po całej tablicy, nie tylko po głównej `category`.
+  // Liczymy też produkty bez zdjęcia; pomijamy wyprzedane (sklep ich nie pokazuje).
+  const productsByCat = new Map<string, { slug: string; cover: string }[]>();
   for (const p of productsForCoverRes.data ?? []) {
-    const cat = (p.category as string | null) ?? "";
-    if (adultCatSlugs.has(cat)) continue; // nie używaj okładek 18+
-    const imgs = (p.images as string[]) ?? [];
-    const cover = imgs[0] ?? "";
-    if (!productsByCat.has(cat)) productsByCat.set(cat, []);
-    if (cover) productsByCat.get(cat)!.push(cover);
+    const pVariants = (p.variants as { cupColors?: unknown[] } | null) ?? {};
+    const hasColorVariants =
+      Array.isArray(pVariants.cupColors) && pVariants.cupColors.length > 0;
+    if (!hasColorVariants) {
+      const stock = parseInt(
+        ((p.specs as Record<string, string> | null) ?? {})["Ilość"] ?? "",
+        10,
+      );
+      if (Number.isFinite(stock) && stock <= 0) continue;
+    }
+    const cats =
+      (p.categories as string[] | null) ?? [(p.category as string | null) ?? ""];
+    const isAdult = cats.some((c) => adultCatSlugs.has(c)); // bez okładek 18+
+    const cover = isAdult ? "" : ((p.images as string[] | null) ?? [])[0] ?? "";
+    for (const cat of new Set(cats)) {
+      if (!cat) continue;
+      if (!productsByCat.has(cat)) productsByCat.set(cat, []);
+      productsByCat.get(cat)!.push({ slug: p.slug as string, cover });
+    }
   }
   const categoryCards: CategoryCard[] = allCats
     .filter((c) => !adultCatSlugs.has(c.slug as string))
@@ -126,12 +142,15 @@ export default async function HomePage() {
     const childSlugs = childrenMap.get(c.id as string) ?? [];
     const slugsToCheck = [c.slug as string, ...childSlugs];
     let cover: string | null = (c.image_url as string | null) ?? null;
-    let count = 0;
+    // Unikalne produkty — ten sam produkt w rodzicu i dziecku liczymy raz.
+    const seen = new Set<string>();
     for (const s of slugsToCheck) {
-      const arr = productsByCat.get(s) ?? [];
-      count += arr.length;
-      if (!cover && arr.length > 0) cover = arr[0];
+      for (const item of productsByCat.get(s) ?? []) {
+        seen.add(item.slug);
+        if (!cover && item.cover) cover = item.cover;
+      }
     }
+    const count = seen.size;
     return {
       slug: c.slug as string,
       name: c.name as string,
