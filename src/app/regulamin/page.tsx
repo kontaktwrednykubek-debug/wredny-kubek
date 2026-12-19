@@ -200,6 +200,21 @@ export default function RegulaminsPage() {
             danych jest Milena Bujniak. Masz pełne prawo do wglądu, zmiany lub żądania usunięcia
             swoich danych – wystarczy nam napisać maila.
           </p>
+          <p>
+            Sklep korzysta z plików cookies. Te niezbędne (koszyk, logowanie) działają zawsze, bo
+            bez nich sklep po prostu nie zadziała. Cookies analityczne – Google Tag Manager i Google
+            Analytics 4, dzięki którym wiemy, ile osób nas odwiedza i co ogląda – zapisujemy
+            wyłącznie za Twoją dobrowolną zgodą. Zgodę możesz w każdej chwili wycofać, a jej brak nie
+            przeszkadza w zakupach.
+          </p>
+          <p>
+            Szczegóły (cele, podstawy prawne, okres przechowywania, przekazywanie danych do Google)
+            opisujemy w{" "}
+            <Link href="/polityka-prywatnosci" className="text-primary underline underline-offset-4">
+              Polityce Prywatności
+            </Link>
+            .
+          </p>
         </Section>
 
         <Section title="§7 PODSUMOWANIE">

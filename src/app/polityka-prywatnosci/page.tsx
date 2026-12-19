@@ -66,6 +66,10 @@ export default function PolitykaPrywatnosci() {
               niczym).
             </li>
             <li>Obsługi Twoich komentarzy i opinii.</li>
+            <li>
+              Mierzenia ruchu na stronie (statystyki odwiedzin) – tylko za Twoją
+              zgodą, więcej w punkcie 5.
+            </li>
           </ul>
         </section>
 
@@ -89,6 +93,11 @@ export default function PolitykaPrywatnosci() {
               <strong>Płatności:</strong> Stripe (Stripe Payments Europe, Ltd.)
               oraz Przelewy24 (PayPro S.A.) – to im przekazujesz dane karty lub
               BLIKa, żeby bezpiecznie zapłacić.
+            </li>
+            <li>
+              <strong>Statystyki:</strong> Google Ireland Ltd. (Google Tag
+              Manager i Google Analytics 4) – liczą, ile osób odwiedza sklep i
+              które kubki oglądacie najchętniej.
             </li>
           </ul>
         </section>
@@ -130,6 +139,16 @@ export default function PolitykaPrywatnosci() {
             wiedzieli, jakie wredne kubki pokazać Ci w reklamach). Możesz je
             wyłączyć w ustawieniach przeglądarki, ale wtedy strona może działać…
             no, tak sobie.
+          </p>
+          <p className="mt-2">
+            <strong>Pomiar ruchu (Google Analytics 4 przez Google Tag Manager).</strong>{" "}
+            Za Twoją zgodą zapisujemy ciasteczka analityczne Google (np.{" "}
+            <code>_ga</code>, <code>_ga_*</code>), żeby wiedzieć, ile osób
+            odwiedza sklep, skąd przychodzi i co ogląda. Nie widzimy przy tym,
+            kim jesteś – dostajemy zbiorcze statystyki. Zgoda jest dobrowolna i
+            możesz ją w każdej chwili wycofać (np. usuwając ciasteczka lub
+            blokując je w przeglądarce) – bez wpływu na zakupy. Szczegóły
+            znajdziesz w pełnej wersji poniżej (punkt 10).
           </p>
         </section>
       </div>

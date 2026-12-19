@@ -60,7 +60,9 @@ export function FullPrivacyPolicy() {
             <p className="mt-2">
               Serwis wykorzystuje dane osobowe w następujących celach:
               realizacja zamówień, obsługa płatności, prowadzenie newslettera,
-              prowadzenie systemu komentarzy i opinii.
+              prowadzenie systemu komentarzy i opinii, a także – wyłącznie za
+              zgodą Użytkownika – prowadzenie statystyk odwiedzin Serwisu
+              (pomiar analityczny).
             </p>
             <p className="mt-2">
               Serwis realizuje funkcje pozyskiwania informacji o użytkownikach i
@@ -218,6 +220,60 @@ export function FullPrivacyPolicy() {
               Zarządzanie cookies możliwe jest w ustawieniach przeglądarek:
               Edge, Chrome, Safari, Firefox, Opera oraz urządzeń mobilnych
               (Android, iOS, Windows Phone).
+            </p>
+          </section>
+
+          <section>
+            <h3 className="mb-2 text-base font-semibold text-foreground">
+              10. Narzędzia analityczne (Google Tag Manager, Google Analytics 4)
+            </h3>
+            <p>
+              Serwis korzysta z usługi Google Tag Manager (narzędzie do
+              zarządzania skryptami pomiarowymi) oraz Google Analytics 4
+              (statystyki odwiedzin), dostarczanych przez Google Ireland Limited,
+              Gordon House, Barrow Street, Dublin 4, Irlandia.
+            </p>
+            <p className="mt-2">
+              <strong className="text-foreground">Cel:</strong> analiza
+              ruchu w Serwisie, sposobu korzystania z niego (np. odwiedzane
+              strony, czas wizyty, źródło wejścia, rodzaj urządzenia i
+              przeglądarki) oraz ulepszanie oferty i działania sklepu.
+            </p>
+            <p className="mt-2">
+              <strong className="text-foreground">Podstawa prawna:</strong>{" "}
+              zgoda Użytkownika (art. 6 ust. 1 lit. a RODO) oraz – w zakresie
+              zapisywania i odczytu plików cookies w urządzeniu końcowym –
+              zgoda, o której mowa w art. 399 ustawy Prawo komunikacji
+              elektronicznej. Zgoda jest dobrowolna, a jej brak nie ogranicza
+              możliwości składania zamówień.
+            </p>
+            <p className="mt-2">
+              <strong className="text-foreground">Zakres danych:</strong>{" "}
+              identyfikatory plików cookies (np. <code>_ga</code>,{" "}
+              <code>_ga_*</code>), informacje o urządzeniu i przeglądarce,
+              przybliżona lokalizacja (kraj/miasto) oraz informacje o
+              aktywności w Serwisie. Google Analytics 4 nie zapisuje pełnych
+              adresów IP. Administrator otrzymuje dane w formie zbiorczych
+              statystyk i nie łączy ich z danymi z zamówień.
+            </p>
+            <p className="mt-2">
+              <strong className="text-foreground">Okres przechowywania:</strong>{" "}
+              pliki cookies Google Analytics wygasają po maksymalnie 2 latach,
+              a dane w raportach przechowywane są nie dłużej niż 14 miesięcy.
+            </p>
+            <p className="mt-2">
+              <strong className="text-foreground">Przekazywanie poza EOG:</strong>{" "}
+              dane mogą być przekazywane do Google LLC w USA na podstawie decyzji
+              Komisji Europejskiej w sprawie EU-US Data Privacy Framework oraz
+              standardowych klauzul umownych.
+            </p>
+            <p className="mt-2">
+              <strong className="text-foreground">Wycofanie zgody:</strong>{" "}
+              zgodę można wycofać w dowolnym momencie – usuwając pliki cookies
+              i blokując je w ustawieniach przeglądarki, korzystając z dodatku
+              Google Analytics Opt-out lub pisząc na adres
+              czegoznowu@wrednykubek.pl. Wycofanie zgody nie wpływa na zgodność
+              z prawem przetwarzania dokonanego przed jej wycofaniem.
             </p>
           </section>
         </div>
