@@ -16,6 +16,7 @@ import { PromoBar } from "@/components/promo/PromoBar";
 import { PromoPopup } from "@/components/promo/PromoPopup";
 import { GoogleTagManager, GoogleTagManagerNoScript } from "@/components/analytics/GoogleTagManager";
 import { CookieConsentBanner } from "@/components/analytics/CookieConsentBanner";
+import { CartSync } from "@/features/cart/CartSync";
 
 const inter = Inter({subsets:['latin'],variable:'--font-sans'});
 
@@ -114,6 +115,7 @@ export default function RootLayout({
             <PromoPopup />
           </React.Suspense>
           <CookieConsentBanner />
+          <CartSync />
           </PromoProvider>
         </ThemeProvider>
         <GoogleTagManager />

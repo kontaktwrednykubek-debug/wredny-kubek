@@ -97,6 +97,20 @@ export async function POST(req: Request) {
 
   console.log("[stripe-webhook] Marked PAID:", updatedRows.map((r) => r.id));
 
+  // Zakup dokończony — zapisany koszyk nie jest już porzucony (opróżniamy,
+  // żeby zachować ewentualne wypisanie się z przypomnień).
+  try {
+    const emptyCart = { items: [], item_count: 0, total_grosze: 0, reminded_at: null };
+    if (primaryOrder.user_id) {
+      await supabase.from("saved_carts").update(emptyCart).eq("cart_key", `u:${primaryOrder.user_id}`);
+    }
+    if (customerEmail) {
+      await supabase.from("saved_carts").update(emptyCart).eq("email", customerEmail.trim().toLowerCase());
+    }
+  } catch (e) {
+    console.warn("[stripe-webhook] saved_carts cleanup failed", e);
+  }
+
   // Zdejmij stan magazynowy — dopiero teraz, po potwierdzeniu płatności, i tylko
   // dla zamówień, które TA obsługa przełączyła PENDING→PAID (zwycięzca wyścigu
   // z /verify). Dzięki temu porzucona płatność nie blokuje sztuki w sklepie.

@@ -25,7 +25,7 @@ export const EMAIL_COLORS = {
   primaryAccent: "#7FE0E8",
 } as const;
 
-export function EmailHeader({ logoUrl }: { logoUrl: string }) {
+export function EmailHeader({ logoUrl, subtitle = "Potwierdzenie zamówienia" }: { logoUrl: string; subtitle?: string }) {
   return (
     <Section
       style={{
@@ -64,7 +64,7 @@ export function EmailHeader({ logoUrl }: { logoUrl: string }) {
           letterSpacing: "0.5px",
         }}
       >
-        Potwierdzenie zamówienia
+        {subtitle}
       </Text>
     </Section>
   );
@@ -118,10 +118,12 @@ export function EmailFooter() {
 export function EmailShell({
   preview,
   logoUrl,
+  subtitle,
   children,
 }: {
   preview: string;
   logoUrl: string;
+  subtitle?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -148,7 +150,7 @@ export function EmailShell({
             padding: "20px",
           }}
         >
-          <EmailHeader logoUrl={logoUrl} />
+          <EmailHeader logoUrl={logoUrl} subtitle={subtitle} />
           {children}
           <EmailFooter />
         </Container>

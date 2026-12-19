@@ -1,5 +1,6 @@
 "use client";
 
+import { useCartReminder } from "@/features/cart/useCartReminder";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Check, Gift, Loader2, Tag, Truck, X } from "lucide-react";
@@ -541,11 +542,16 @@ export function CheckoutClient({
                   value={form.email}
                   onChange={(e) => {
                     setForm((f) => ({ ...f, email: e.target.value }));
+                    // Porzucony koszyk: zapamiętaj e-mail do przypomnienia.
+                    useCartReminder.getState().setEmail(e.target.value);
                     if (fieldErrors.email) setFieldErrors((fe) => ({ ...fe, email: "" }));
                   }}
                   className={fieldCls("email")}
                 />
                 <FieldError name="email" />
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Jeśli nie dokończysz zamówienia, przypomnimy Ci raz mailem o koszyku (z linkiem do wypisania).
+                </p>
                 {!userEmail && (
                   <span className="mt-1 block text-xs text-muted-foreground">
                     Wyślemy na ten adres potwierdzenie zamówienia.

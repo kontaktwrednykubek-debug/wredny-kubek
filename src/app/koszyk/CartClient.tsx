@@ -54,6 +54,31 @@ export function CartClient() {
     }
   };
 
+  // Link z maila: /koszyk?przywroc=<token> — wraca zapisany koszyk;
+  // /koszyk?wypisano=1 — potwierdzenie wypisania z przypomnień.
+  const [notice, setNotice] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get("przywroc");
+    const unsubscribed = params.get("wypisano") === "1";
+    if (!token && !unsubscribed) return;
+    window.history.replaceState(null, "", "/koszyk");
+    if (unsubscribed) {
+      setNotice("Wypisano Cię z przypomnień o koszyku.");
+      return;
+    }
+    fetch(`/api/cart/restore?token=${encodeURIComponent(token!)}`)
+      .then((r) => r.json())
+      .then((d: { items?: Omit<CartItem, "id">[] }) => {
+        const restored = d.items ?? [];
+        if (!restored.length) return;
+        // Bez dublowania: dokładamy tylko, gdy koszyk w tej przeglądarce jest pusty.
+        if (useCart.getState().items.length === 0) restored.forEach((it) => add(it));
+        setNotice("Twój koszyk czeka — możesz dokończyć zamówienie.");
+      })
+      .catch(() => {});
+  }, [add]);
+
   // Fetch real-time stock from database
   const [stockMap, setStockMap] = React.useState<Record<string, number>>({});
 
@@ -119,10 +144,15 @@ export function CartClient() {
     return { totalQty, needed, nextThreshold, progressPct, completedSets };
   }, [items, promo]);
 
+  const noticeBar = notice ? (
+    <p className="mb-4 rounded-xl bg-primary/10 px-4 py-2.5 text-sm font-medium text-primary">{notice}</p>
+  ) : null;
+
   if (items.length === 0) {
     return (
       <section className="container mx-auto max-w-2xl px-4 py-16 text-center">
         <ShoppingBag className="mx-auto h-16 w-16 text-muted-foreground" />
+        {noticeBar}
         <h1 className="mt-4 text-3xl font-bold">Twój koszyk jest pusty</h1>
         <p className="mt-3 text-muted-foreground">
           Zajrzyj do sklepu i wybierz coś dla siebie.
@@ -148,6 +178,7 @@ export function CartClient() {
 
   return (
     <section className="container mx-auto max-w-4xl px-4 py-10">
+      {noticeBar}
       <h1 className="mb-6 text-3xl font-bold">Twój koszyk</h1>
 
       {/* Warning for items without variants */}
