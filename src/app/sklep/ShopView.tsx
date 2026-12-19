@@ -3,6 +3,7 @@ import { fetchPinnedSlugs, sortPinnedFirst } from "@/lib/pinned";
 import Link from "next/link";
 import { ReviewsLink } from "@/features/reviews/ReviewsLink";
 import { ShopSearch } from "./ShopSearch";
+import { parseShopSort, type FilterIndexItem } from "./shopSort";
 import Image from "next/image";
 
 import type { Metadata } from "next";
@@ -74,6 +75,10 @@ export type ShopSearchParams = {
   minPrice?: string;
   maxPrice?: string;
   q?: string;
+  /** Sortowanie z panelu filtrów (brak = polecane). */
+  sort?: string;
+  /** "1" = tylko produkty w promocji. */
+  promo?: string;
 };
 
 /**
@@ -91,7 +96,17 @@ export async function ShopView({
 
   const { data: { user } } = await supabase.auth.getUser();
 
-  const showCollections = !category && !searchParams?.q;
+  const sortKey = parseShopSort(searchParams?.sort);
+  const promoOnly = searchParams?.promo === "1";
+  // Kontenery kolekcji rozbijałyby posortowaną/odfiltrowaną listę — tylko
+  // dla „gołego” /sklep.
+  const showCollections =
+    !category &&
+    !searchParams?.q &&
+    sortKey === "polecane" &&
+    !promoOnly &&
+    !searchParams?.minPrice &&
+    !searchParams?.maxPrice;
   const [categoriesRes, allRangeRes, productsRes, wishlistRes, pinnedSlugs, collectionsRes, collectionSettingsRes] = await Promise.all([
     supabase
       .from("categories")
@@ -105,7 +120,7 @@ export async function ShopView({
     supabase
       .from("shop_products")
       .select(
-        "slug, title, price_grosze, sale_price_grosze, images, rating, reviews_count, category, categories, variants, specs, tags",
+        "slug, title, price_grosze, sale_price_grosze, images, rating, reviews_count, category, categories, variants, specs, tags, sold_count, created_at",
       )
       .eq("is_published", true)
       .order("created_at", { ascending: false }),
@@ -175,7 +190,9 @@ export async function ShopView({
     }
   }
 
-  const products = allProducts.filter((p) => {
+  // Etap 1: stan magazynowy + wyszukiwarka. Na tej liście panel filtrów
+  // liczy na żywo „Filtruj (N)”, a etap 2 dokłada cenę/kategorię/promocję.
+  const baseProducts = allProducts.filter((p) => {
     // Ukryj wyprzedane produkty BEZ wariantu koloru (stan bazowy
     // specs["Ilość"] === 0). Produkty z kolorami mają stan per wariant i tu
     // ich nie filtrujemy. Brak/niepoprawny „Ilość" = brak limitu (pokaż).
@@ -189,7 +206,22 @@ export async function ShopView({
       );
       if (Number.isFinite(parsedStock) && parsedStock <= 0) return false;
     }
+    if (searchWords.length) {
+      const haystack = normalizeSearch(
+        `${(p.title as string) ?? ""} ${((p.tags as string[] | null) ?? []).join(" ")}`,
+      );
+      if (!searchWords.every((w) => haystack.includes(w))) return false;
+    }
+    return true;
+  });
 
+  const effectivePrice = (p: (typeof allProducts)[number]) =>
+    (p.sale_price_grosze as number | null) ?? (p.price_grosze as number) ?? 0;
+  const isOnSale = (p: (typeof allProducts)[number]) =>
+    salePercent(p.price_grosze as number, p.sale_price_grosze as number | null) != null;
+
+  const filtered = baseProducts.filter((p) => {
+    if (promoOnly && !isOnSale(p)) return false;
     // Filtr cenowy działa na cenie efektywnej (po obniżce, jeśli jest).
     const price =
       (p.sale_price_grosze as number | null) ?? (p.price_grosze as number) ?? 0;
@@ -201,14 +233,37 @@ export async function ShopView({
         (p.categories as string[] | null) ?? [(p.category as string | null) ?? ""];
       if (!cats.some((c) => childSlugs.has(c))) return false;
     }
-    if (searchWords.length) {
-      const haystack = normalizeSearch(
-        `${(p.title as string) ?? ""} ${((p.tags as string[] | null) ?? []).join(" ")}`,
-      );
-      if (!searchWords.every((w) => haystack.includes(w))) return false;
-    }
     return true;
   });
+
+  // Sortowanie stabilne; „polecane” = kolejność z bazy (przypięte, potem nowości).
+  const createdAt = (p: (typeof allProducts)[number]) =>
+    Date.parse((p.created_at as string | null) ?? "") || 0;
+  const products =
+    sortKey === "polecane"
+      ? filtered
+      : [...filtered].sort((a, b) => {
+          switch (sortKey) {
+            case "price_asc":
+              return effectivePrice(a) - effectivePrice(b) || createdAt(b) - createdAt(a);
+            case "price_desc":
+              return effectivePrice(b) - effectivePrice(a) || createdAt(b) - createdAt(a);
+            case "popular":
+              return (
+                ((b.sold_count as number | null) ?? 0) - ((a.sold_count as number | null) ?? 0) ||
+                createdAt(b) - createdAt(a)
+              );
+            default: // newest
+              return createdAt(b) - createdAt(a);
+          }
+        });
+
+  // Lekka lista do licznika w panelu filtrów (cena efektywna, kategorie, promocja).
+  const filterIndex: FilterIndexItem[] = baseProducts.map((p) => ({
+    p: effectivePrice(p),
+    c: (p.categories as string[] | null) ?? [(p.category as string | null) ?? ""],
+    s: isOnSale(p),
+  }));
 
   type CatWithDesc = Category & { description?: string | null; long_description?: string | null; image_url?: string | null };
   const selectedCat = selectedCategory
@@ -287,7 +342,19 @@ export async function ShopView({
         </div>
       </header>
 
-      <ShopSearch />
+      <ShopSearch
+        filters={{
+          categories,
+          globalMinGr,
+          globalMaxGr,
+          selectedCategory,
+          selectedMinGr,
+          selectedMaxGr,
+          sort: sortKey,
+          promo: promoOnly,
+          index: filterIndex,
+        }}
+      />
 
       {/* Link do opinii — pod wyszukiwarką */}
       <div className="container mx-auto px-5 pt-6 sm:px-6 lg:px-10 xl:px-12">

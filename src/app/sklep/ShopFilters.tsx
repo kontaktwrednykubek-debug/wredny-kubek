@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronDown, Filter, X } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
 
 export type Category = {
@@ -33,7 +33,6 @@ export function ShopFilters({
 
   const [minGr, setMinGr] = React.useState(selectedMinGr);
   const [maxGr, setMaxGr] = React.useState(selectedMaxGr);
-  const [openMobile, setOpenMobile] = React.useState(false);
   const [expanded, setExpanded] = React.useState<Record<string, boolean>>({});
 
   React.useEffect(() => {
@@ -68,7 +67,6 @@ export function ShopFilters({
     const qs = next.toString();
     const target = slug ? `/sklep/kategoria/${slug}` : "/sklep";
     router.push(qs ? `${target}?${qs}` : target);
-    setOpenMobile(false);
   }
 
   function applyPrice() {
@@ -78,12 +76,10 @@ export function ShopFilters({
         maxPrice: String(maxGr),
       }),
     );
-    setOpenMobile(false);
   }
 
   function clearAll() {
     router.push("/sklep");
-    setOpenMobile(false);
   }
 
   const hasFilters =
@@ -217,20 +213,7 @@ export function ShopFilters({
 
   return (
     <>
-      {/* Mobile toggle */}
-      <button
-        onClick={() => setOpenMobile(true)}
-        className="mb-4 inline-flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm font-medium shadow-sm lg:hidden"
-      >
-        <Filter className="h-4 w-4" />
-        Filtry
-        {hasFilters && (
-          <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">
-            aktywne
-          </span>
-        )}
-      </button>
-
+      {/* Telefon/tablet: filtry w panelu przy wyszukiwarce (ShopFilterPanel). */}
       {/* Desktop sidebar */}
       <aside className="hidden lg:block">
         <div className="sticky top-24 rounded-2xl border border-border bg-card p-5">
@@ -238,29 +221,11 @@ export function ShopFilters({
         </div>
       </aside>
 
-      {/* Mobile drawer */}
-      {openMobile && (
-        <div className="fixed inset-0 z-50 bg-black/50 lg:hidden">
-          <div className="absolute inset-y-0 left-0 w-80 max-w-[85vw] overflow-y-auto bg-background p-5 shadow-xl">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-bold">Filtry</h2>
-              <button
-                onClick={() => setOpenMobile(false)}
-                className="rounded-lg p-1 hover:bg-muted"
-                aria-label="Zamknij"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            {inner}
-          </div>
-        </div>
-      )}
     </>
   );
 }
 
-function DualRange({
+export function DualRange({
   min,
   max,
   step,
