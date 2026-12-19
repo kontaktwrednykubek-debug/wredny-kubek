@@ -5,7 +5,6 @@ import { ReviewsLink } from "@/features/reviews/ReviewsLink";
 import { ShopSearch } from "./ShopSearch";
 import { parseShopSort, type FilterIndexItem } from "./shopSort";
 import Image from "next/image";
-import { ChevronDown } from "lucide-react";
 
 import type { Metadata } from "next";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -292,6 +291,18 @@ export async function ShopView({
   const descCut = longDesc ? longDesc.search(/\n\s*\n##\s/) : -1;
   const longDescIntro = longDesc ? (descCut > 0 ? longDesc.slice(0, descCut) : longDesc) : "";
   const longDescRest = longDesc && descCut > 0 ? longDesc.slice(descCut).trim() : "";
+  const longDescSections = longDescRest
+    ? longDescRest
+        .split(/\n\s*\n(?=##\s)/)
+        .map((chunk) => {
+          const [first, ...rest] = chunk.trim().split("\n");
+          return {
+            title: first.replace(/^#{2,3}\s+/, "").replace(/\*\*/g, "").trim(),
+            body: rest.join("\n").trim(),
+          };
+        })
+        .filter((sec) => sec.title && sec.body)
+    : [];
 
   // Dane strukturalne (Google, wyszukiwarki AI): strona kategorii, okruszki,
   // lista produktów i FAQ. Bez kategorii 18+.
@@ -553,20 +564,25 @@ export async function ShopView({
 
             {longDesc && (
               <div className="mt-12 border-t border-border pt-8">
-                {/* Wstęp widoczny, reszta zwinięta w <details> — tekst zostaje w HTML (SEO). */}
+                {/* Wstęp widoczny; każda sekcja „## …” rozwijana jak FAQ. Tekst zostaje w HTML (SEO). */}
                 <div className="max-w-3xl text-sm text-muted-foreground">
                   <CategoryRichText text={longDescIntro} />
-                  {longDescRest && (
-                    <details className="group">
-                      <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-full border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground transition hover:border-primary hover:text-primary [&::-webkit-details-marker]:hidden">
-                        <span className="group-open:hidden">Czytaj więcej</span>
-                        <span className="hidden group-open:inline">Zwiń opis</span>
-                        <ChevronDown className="h-4 w-4 transition group-open:rotate-180" />
-                      </summary>
-                      <div className="mt-6">
-                        <CategoryRichText text={longDescRest} />
-                      </div>
-                    </details>
+                  {longDescSections.length > 0 && (
+                    <div className="mt-6 divide-y divide-border rounded-2xl border border-border bg-card">
+                      {longDescSections.map((sec, i) => (
+                        <details key={i} className="group p-4">
+                          <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                            <div className="flex items-start justify-between gap-3">
+                              <h2 className="text-base font-semibold text-foreground">{sec.title}</h2>
+                              <span className="text-muted-foreground transition group-open:rotate-45">+</span>
+                            </div>
+                          </summary>
+                          <div className="mt-3">
+                            <CategoryRichText text={sec.body} />
+                          </div>
+                        </details>
+                      ))}
+                    </div>
                   )}
                 </div>
               </div>
