@@ -5,6 +5,7 @@ import { ReviewsLink } from "@/features/reviews/ReviewsLink";
 import { ShopSearch } from "./ShopSearch";
 import { parseShopSort, type FilterIndexItem } from "./shopSort";
 import Image from "next/image";
+import { ChevronDown } from "lucide-react";
 
 import type { Metadata } from "next";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -17,6 +18,9 @@ import { AdultProductCard } from "./AdultProductCard";
 import { thumbUrl } from "@/lib/images";
 import { ShopCollection, type ShopCollectionData } from "@/components/shop/ShopCollection";
 import { DEFAULT_EVERY_N, tiktokVideoId, withFeaturedFirst, type ShopCollectionRow } from "@/lib/shopCollections";
+import { CategoryRichText, parseFaq, stripMarkdown } from "@/lib/categorySeo";
+
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://wrednykubek.pl").replace(/\/$/, "");
 
 /**
  * Etykieta ceny na kafelku: zakres od najtańszego do najdroższego wariantu
@@ -38,21 +42,24 @@ export async function categoryMetadata(slug: string): Promise<Metadata> {
   const supabase = createSupabaseServerClient();
   const { data: cat } = await supabase
     .from("categories")
-    .select("name, description, meta_description, image_url")
+    // "*" — kolumny SEO (meta_title, seo_h1, faq) mogą jeszcze nie istnieć.
+    .select("*")
     .eq("slug", slug)
     .maybeSingle();
   if (!cat) return { title: "Sklep" };
+  const metaTitle = (cat.meta_title as string | null)?.trim() || null;
   const desc =
     (cat.meta_description as string | null) ||
     (cat.description as string | null) ||
     undefined;
   const imgUrl = cat.image_url as string | null;
   return {
-    title: `${cat.name as string} | Sklep`,
+    // Własny meta title zawiera już markę — bez doklejania szablonu z layoutu.
+    title: metaTitle ? { absolute: metaTitle } : `${cat.name as string} | Sklep`,
     description: desc,
     alternates: { canonical: `/sklep/kategoria/${slug}` },
     openGraph: {
-      title: `${cat.name as string} | Sklep`,
+      title: metaTitle ?? `${cat.name as string} | Sklep`,
       description: desc,
       url: `/sklep/kategoria/${slug}`,
       images: imgUrl ? [imgUrl] : undefined,
@@ -110,7 +117,7 @@ export async function ShopView({
   const [categoriesRes, allRangeRes, productsRes, wishlistRes, pinnedSlugs, collectionsRes, collectionSettingsRes] = await Promise.all([
     supabase
       .from("categories")
-      .select("id, slug, name, description, long_description, image_url, parent_id, sort_order, is_visible, is_adult")
+      .select("*")
       .neq("is_visible", false)
       .order("sort_order", { ascending: true }),
     supabase
@@ -265,13 +272,78 @@ export async function ShopView({
     s: isOnSale(p),
   }));
 
-  type CatWithDesc = Category & { description?: string | null; long_description?: string | null; image_url?: string | null };
+  type CatWithDesc = Category & {
+    description?: string | null;
+    long_description?: string | null;
+    image_url?: string | null;
+    seo_h1?: string | null;
+    meta_description?: string | null;
+    faq?: string | null;
+  };
   const selectedCat = selectedCategory
     ? (categories as CatWithDesc[]).find((c) => c.slug === selectedCategory) ?? null
     : null;
-  const headerLabel = selectedCat?.name ?? (selectedCategory ? selectedCategory : "Sklep");
+  const headerLabel =
+    selectedCat?.seo_h1?.trim() || selectedCat?.name || (selectedCategory ? selectedCategory : "Sklep");
   const shortDesc = selectedCat?.description ?? null;
   const longDesc = selectedCat?.long_description ?? null;
+  const faq = parseFaq(selectedCat?.faq);
+  // Długi opis: wstęp (do pierwszego nagłówka ##) widoczny, reszta rozwijana.
+  const descCut = longDesc ? longDesc.search(/\n\s*\n##\s/) : -1;
+  const longDescIntro = longDesc ? (descCut > 0 ? longDesc.slice(0, descCut) : longDesc) : "";
+  const longDescRest = longDesc && descCut > 0 ? longDesc.slice(descCut).trim() : "";
+
+  // Dane strukturalne (Google, wyszukiwarki AI): strona kategorii, okruszki,
+  // lista produktów i FAQ. Bez kategorii 18+.
+  const catUrl = selectedCat ? `${SITE_URL}/sklep/kategoria/${selectedCat.slug}` : null;
+  const jsonLd =
+    selectedCat && catUrl && !adultCatSlugs.has(selectedCat.slug)
+      ? [
+          {
+            "@context": "https://schema.org",
+            "@type": "CollectionPage",
+            "@id": catUrl,
+            url: catUrl,
+            name: headerLabel,
+            description:
+              selectedCat.meta_description || shortDesc || (longDesc ? stripMarkdown(longDesc).slice(0, 300) : undefined),
+            inLanguage: "pl-PL",
+            isPartOf: { "@type": "WebSite", name: "Wredny Kubek", url: SITE_URL },
+            mainEntity: {
+              "@type": "ItemList",
+              numberOfItems: products.length,
+              itemListElement: products.slice(0, 30).map((p, i) => ({
+                "@type": "ListItem",
+                position: i + 1,
+                url: `${SITE_URL}/sklep/${p.slug}`,
+                name: p.title,
+              })),
+            },
+          },
+          {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            itemListElement: [
+              { "@type": "ListItem", position: 1, name: "Strona główna", item: `${SITE_URL}/` },
+              { "@type": "ListItem", position: 2, name: "Sklep", item: `${SITE_URL}/sklep` },
+              { "@type": "ListItem", position: 3, name: headerLabel, item: catUrl },
+            ],
+          },
+          ...(faq.length
+            ? [
+                {
+                  "@context": "https://schema.org",
+                  "@type": "FAQPage",
+                  mainEntity: faq.map((f) => ({
+                    "@type": "Question",
+                    name: f.q,
+                    acceptedAnswer: { "@type": "Answer", text: stripMarkdown(f.a) },
+                  })),
+                },
+              ]
+            : []),
+        ]
+      : null;
 
   // Bramka 18+: gdy wybrana kategoria (lub jej rodzic) jest oznaczona jako dla
   // dorosłych — flagą is_adult LUB po nazwie/slug (18, wulgarne, dorosłych).
@@ -330,6 +402,12 @@ export async function ShopView({
   return (
     <>
       {requireAgeGate && selectedCategory && <AgeGate categorySlug={selectedCategory} />}
+      {jsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+        />
+      )}
       <header className="bg-muted">
         <div className="container mx-auto px-5 py-10 sm:px-6 lg:px-10 xl:px-12">
           <h1 className="text-3xl font-bold tracking-tight">{headerLabel}</h1>
@@ -475,14 +553,44 @@ export async function ShopView({
 
             {longDesc && (
               <div className="mt-12 border-t border-border pt-8">
-                <div className="prose prose-sm max-w-none text-muted-foreground dark:prose-invert">
-                  {longDesc.split("\n\n").map((para, i) => (
-                    <p key={i} className="mb-4 leading-relaxed">
-                      {para}
-                    </p>
-                  ))}
+                {/* Wstęp widoczny, reszta zwinięta w <details> — tekst zostaje w HTML (SEO). */}
+                <div className="max-w-3xl text-sm text-muted-foreground">
+                  <CategoryRichText text={longDescIntro} />
+                  {longDescRest && (
+                    <details className="group">
+                      <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-full border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground transition hover:border-primary hover:text-primary [&::-webkit-details-marker]:hidden">
+                        <span className="group-open:hidden">Czytaj więcej</span>
+                        <span className="hidden group-open:inline">Zwiń opis</span>
+                        <ChevronDown className="h-4 w-4 transition group-open:rotate-180" />
+                      </summary>
+                      <div className="mt-6">
+                        <CategoryRichText text={longDescRest} />
+                      </div>
+                    </details>
+                  )}
                 </div>
               </div>
+            )}
+
+            {faq.length > 0 && (
+              <section className="mt-10 max-w-3xl border-t border-border pt-8">
+                <h2 className="mb-4 text-lg font-bold">Najczęściej zadawane pytania</h2>
+                <div className="divide-y divide-border rounded-2xl border border-border bg-card">
+                  {faq.map((f, i) => (
+                    <details key={i} className="group p-4">
+                      <summary className="cursor-pointer list-none font-medium marker:hidden">
+                        <span className="flex items-start justify-between gap-3">
+                          {f.q}
+                          <span className="text-muted-foreground transition group-open:rotate-45">+</span>
+                        </span>
+                      </summary>
+                      <div className="mt-2 text-sm text-muted-foreground">
+                        <CategoryRichText text={f.a} />
+                      </div>
+                    </details>
+                  ))}
+                </div>
+              </section>
             )}
           </div>
         </div>

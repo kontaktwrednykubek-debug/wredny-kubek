@@ -8,6 +8,9 @@ const patchSchema = z.object({
   description: z.string().max(500).optional(),
   longDescription: z.string().max(10000).optional(),
   metaDescription: z.string().max(160).optional(),
+  metaTitle: z.string().max(70).optional(),
+  seoH1: z.string().max(120).optional(),
+  faq: z.string().max(10000).optional(),
   parentId: z.string().uuid().nullable().optional(),
   imageUrl: z.string().url("").or(z.literal("")).nullable().optional(),
   sortOrder: z.number().int().min(0).max(99999).optional(),
@@ -55,6 +58,9 @@ export async function PATCH(
   if (p.description !== undefined) update.description = p.description;
   if (p.longDescription !== undefined) update.long_description = p.longDescription;
   if (p.metaDescription !== undefined) update.meta_description = p.metaDescription;
+  if (p.metaTitle !== undefined) update.meta_title = p.metaTitle || null;
+  if (p.seoH1 !== undefined) update.seo_h1 = p.seoH1 || null;
+  if (p.faq !== undefined) update.faq = p.faq || null;
   if (p.parentId !== undefined) update.parent_id = p.parentId;
   if (p.imageUrl !== undefined) update.image_url = p.imageUrl || null;
   if (p.sortOrder !== undefined) update.sort_order = p.sortOrder;

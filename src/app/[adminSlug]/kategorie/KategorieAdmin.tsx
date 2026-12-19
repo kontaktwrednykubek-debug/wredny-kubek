@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronRight, Loader2, Pencil, Plus, Save, Trash2, X, Eye, EyeOff } from "lucide-react";
+import { ChevronDown, ChevronRight, Loader2, Pencil, Plus, Save, Sparkles, Trash2, X, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export type CategoryRow = {
@@ -12,6 +12,9 @@ export type CategoryRow = {
   description: string;
   long_description: string | null;
   meta_description: string | null;
+  meta_title?: string | null;
+  seo_h1?: string | null;
+  faq?: string | null;
   image_url: string | null;
   parent_id: string | null;
   sort_order: number;
@@ -150,6 +153,82 @@ export function KategorieAdmin({ categories }: { categories: CategoryRow[] }) {
 
 // ─── Edycja kategorii — modal z pełnym formularzem ─────────────────────────
 
+type GeneratedSeo = {
+  seoH1: string;
+  metaTitle: string;
+  metaDescription: string;
+  description: string;
+  longDescription: string;
+  faq: string;
+};
+
+/**
+ * Przycisk „Wygeneruj opis SEO (AI)” — Gemini pisze H1, meta, opisy i FAQ
+ * na podstawie nazwy kategorii i jej produktów. Tylko wypełnia formularz.
+ */
+function SeoGenerateButton({
+  name,
+  slug,
+  hasContent,
+  onResult,
+}: {
+  name: string;
+  slug: string;
+  hasContent: boolean;
+  onResult: (seo: GeneratedSeo) => void;
+}) {
+  const [notes, setNotes] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [err, setErr] = React.useState<string | null>(null);
+
+  async function run() {
+    if (name.trim().length < 2 || slug.trim().length < 2) {
+      setErr("Najpierw wpisz nazwę kategorii.");
+      return;
+    }
+    if (hasContent && !window.confirm("Zastąpić obecne opisy SEO wygenerowanymi przez AI?")) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      const res = await fetch("/api/categories/generate-seo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim(), slug: slug.trim(), notes: notes.trim() || undefined }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || !j.seo) {
+        setErr(j.error ?? "Nie udało się wygenerować opisu.");
+        return;
+      }
+      onResult(j.seo as GeneratedSeo);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" size="sm" onClick={run} disabled={busy}>
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+          {busy ? "Piszę opis… (do 30 s)" : "Wygeneruj opis SEO (AI)"}
+        </Button>
+        <span className="text-xs text-muted-foreground">
+          Uzupełni H1, meta title, meta description, oba opisy i FAQ na podstawie produktów w kategorii. Przejrzyj i kliknij „Zapisz”.
+        </span>
+      </div>
+      <input
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+        maxLength={1000}
+        placeholder="Opcjonalnie: wskazówki dla AI, np. „główni bohaterowie: Bella, Edward, Jacob”"
+        className={inputCls}
+      />
+      {err && <p className="text-xs text-destructive">{err}</p>}
+    </div>
+  );
+}
+
 function CategoryRowEdit({
   cat,
   busy,
@@ -253,6 +332,9 @@ function EditCategoryModal({
   const [description, setDescription] = React.useState(cat.description ?? "");
   const [longDesc, setLongDesc] = React.useState(cat.long_description ?? "");
   const [metaDesc, setMetaDesc] = React.useState(cat.meta_description ?? "");
+  const [metaTitle, setMetaTitle] = React.useState(cat.meta_title ?? "");
+  const [seoH1, setSeoH1] = React.useState(cat.seo_h1 ?? "");
+  const [faq, setFaq] = React.useState(cat.faq ?? "");
   const [imageUrl, setImageUrl] = React.useState(cat.image_url ?? "");
   const [sortOrder, setSortOrder] = React.useState(String(cat.sort_order));
   const [isAdult, setIsAdult] = React.useState(cat.is_adult === true);
@@ -277,6 +359,10 @@ function EditCategoryModal({
           description: description.trim(),
           longDescription: longDesc.trim(),
           metaDescription: metaDesc.trim(),
+          // Pola SEO wysyłane tylko po zmianie (kolumny dodaje migracja 0037).
+          ...(metaTitle.trim() !== (cat.meta_title ?? "") ? { metaTitle: metaTitle.trim() } : {}),
+          ...(seoH1.trim() !== (cat.seo_h1 ?? "") ? { seoH1: seoH1.trim() } : {}),
+          ...(faq.trim() !== (cat.faq ?? "") ? { faq: faq.trim() } : {}),
           imageUrl: imageUrl.trim() || null,
           sortOrder: parseInt(sortOrder, 10) || 100,
           isAdult,
@@ -337,6 +423,48 @@ function EditCategoryModal({
           />
         </label>
 
+        <SeoGenerateButton
+          name={name}
+          slug={slug}
+          hasContent={!!(longDesc.trim() || faq.trim() || metaDesc.trim())}
+          onResult={(seo) => {
+            setSeoH1(seo.seoH1);
+            setMetaTitle(seo.metaTitle);
+            setMetaDesc(seo.metaDescription);
+            setDescription(seo.description);
+            setLongDesc(seo.longDescription);
+            setFaq(seo.faq);
+          }}
+        />
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-muted-foreground">
+              Nagłówek H1 <span className="text-muted-foreground/60">(puste = nazwa)</span>
+            </span>
+            <input
+              value={seoH1}
+              onChange={(e) => setSeoH1(e.target.value)}
+              maxLength={120}
+              placeholder="np. Kubki Pamiętniki Wampirów"
+              className={inputCls}
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-muted-foreground">
+              Meta title SEO <span className="text-muted-foreground/60">(max 70 zn., z marką)</span>
+            </span>
+            <input
+              value={metaTitle}
+              onChange={(e) => setMetaTitle(e.target.value)}
+              maxLength={70}
+              placeholder="np. Kubki X – Y | Wredny Kubek"
+              className={inputCls}
+            />
+            <p className="mt-0.5 text-right text-xs text-muted-foreground">{metaTitle.length}/70</p>
+          </label>
+        </div>
+
         <label className="block">
           <span className="mb-1 block text-xs font-medium text-muted-foreground">
             Meta description SEO <span className="text-muted-foreground/60">(max 160 zn. — pojawia się w Google)</span>
@@ -362,6 +490,26 @@ function EditCategoryModal({
             placeholder="Rozbudowany opis SEO kategorii — akapity, słowa kluczowe…"
             className={`${inputCls} resize-y`}
           />
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Formatowanie: <code>## Nagłówek</code>, <code>* punkt listy</code>, <code>**pogrubienie**</code>,{" "}
+            <code>[tekst linku](/sklep/kategoria/slug)</code>. Akapity oddziel pustą linią.
+          </p>
+        </label>
+
+        <label className="block">
+          <span className="mb-1 block text-xs font-medium text-muted-foreground">
+            FAQ <span className="text-muted-foreground/60">(pod opisem + dane dla Google i wyszukiwarek AI)</span>
+          </span>
+          <textarea
+            value={faq}
+            onChange={(e) => setFaq(e.target.value)}
+            rows={6}
+            placeholder={"Pytanie?\nOdpowiedź.\n\nKolejne pytanie?\nOdpowiedź."}
+            className={`${inputCls} resize-y`}
+          />
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Pierwsza linia bloku = pytanie, kolejne = odpowiedź. Bloki oddziel pustą linią.
+          </p>
         </label>
 
         <label className="block">
@@ -438,6 +586,9 @@ function AddCategoryForm({
   const [description, setDescription] = React.useState("");
   const [longDesc, setLongDesc] = React.useState("");
   const [metaDesc, setMetaDesc] = React.useState("");
+  const [metaTitle, setMetaTitle] = React.useState("");
+  const [seoH1, setSeoH1] = React.useState("");
+  const [faq, setFaq] = React.useState("");
   const [imageUrl, setImageUrl] = React.useState("");
   const [parentId, setParentId] = React.useState<string>("");
   const [sortOrder, setSortOrder] = React.useState("100");
@@ -466,6 +617,9 @@ function AddCategoryForm({
           description: description.trim(),
           longDescription: longDesc.trim(),
           metaDescription: metaDesc.trim(),
+          metaTitle: metaTitle.trim() || undefined,
+          seoH1: seoH1.trim() || undefined,
+          faq: faq.trim() || undefined,
           imageUrl: imageUrl.trim() || null,
           parentId: parentId || null,
           sortOrder: parseInt(sortOrder, 10) || 100,
@@ -517,6 +671,35 @@ function AddCategoryForm({
         </label>
       </div>
 
+      <SeoGenerateButton
+        name={name}
+        slug={slug}
+        hasContent={!!(longDesc.trim() || faq.trim() || metaDesc.trim())}
+        onResult={(seo) => {
+          setSeoH1(seo.seoH1);
+          setMetaTitle(seo.metaTitle);
+          setMetaDesc(seo.metaDescription);
+          setDescription(seo.description);
+          setLongDesc(seo.longDescription);
+          setFaq(seo.faq);
+        }}
+      />
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block">
+          <span className="mb-1 block text-xs font-medium text-muted-foreground">
+            Nagłówek H1 <span className="text-muted-foreground/60">(puste = nazwa)</span>
+          </span>
+          <input value={seoH1} onChange={(e) => setSeoH1(e.target.value)} maxLength={120} className={inputCls} />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-xs font-medium text-muted-foreground">
+            Meta title SEO <span className="text-muted-foreground/60">(max 70 zn.)</span>
+          </span>
+          <input value={metaTitle} onChange={(e) => setMetaTitle(e.target.value)} maxLength={70} className={inputCls} />
+        </label>
+      </div>
+
       <label className="block">
         <span className="mb-1 block text-xs font-medium text-muted-foreground">
           Krótki opis <span className="text-muted-foreground/60">(nad produktami)</span>
@@ -552,6 +735,18 @@ function AddCategoryForm({
           onChange={(e) => setLongDesc(e.target.value)}
           rows={4}
           placeholder="Rozbudowany opis SEO…"
+          className={`${inputCls} resize-y`}
+        />
+      </label>
+
+      <label className="block">
+        <span className="mb-1 block text-xs font-medium text-muted-foreground">
+          FAQ <span className="text-muted-foreground/60">(pytanie w 1. linii, odpowiedź w 2., bloki oddziel pustą linią)</span>
+        </span>
+        <textarea
+          value={faq}
+          onChange={(e) => setFaq(e.target.value)}
+          rows={4}
           className={`${inputCls} resize-y`}
         />
       </label>
