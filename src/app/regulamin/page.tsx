@@ -204,8 +204,9 @@ export default function RegulaminsPage() {
             Sklep korzysta z plików cookies. Te niezbędne (koszyk, logowanie) działają zawsze, bo
             bez nich sklep po prostu nie zadziała. Cookies analityczne – Google Tag Manager i Google
             Analytics 4, dzięki którym wiemy, ile osób nas odwiedza i co ogląda – zapisujemy
-            wyłącznie za Twoją dobrowolną zgodą. Zgodę możesz w każdej chwili wycofać, a jej brak nie
-            przeszkadza w zakupach.
+            wyłącznie za Twoją dobrowolną zgodą, o którą pytamy w okienku przy pierwszej wizycie. Zgodę
+            możesz w każdej chwili zmienić lub wycofać linkiem „Ustawienia cookies” w stopce, a jej
+            brak nie przeszkadza w zakupach.
           </p>
           <p>
             Szczegóły (cele, podstawy prawne, okres przechowywania, przekazywanie danych do Google)

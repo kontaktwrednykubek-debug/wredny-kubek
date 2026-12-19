@@ -268,9 +268,14 @@ export function FullPrivacyPolicy() {
               standardowych klauzul umownych.
             </p>
             <p className="mt-2">
-              <strong className="text-foreground">Wycofanie zgody:</strong>{" "}
-              zgodę można wycofać w dowolnym momencie – usuwając pliki cookies
-              i blokując je w ustawieniach przeglądarki, korzystając z dodatku
+              <strong className="text-foreground">Wyrażenie i wycofanie zgody:</strong>{" "}
+              zgodę Użytkownik wyraża w oknie zgody (banerze cookies)
+              wyświetlanym przy pierwszej wizycie. Do czasu wyrażenia zgody
+              narzędzia Google działają w trybie ograniczonym (Consent Mode) i
+              nie zapisują plików cookies analitycznych ani reklamowych. Zgodę
+              można zmienić lub wycofać w dowolnym momencie – za pomocą linku
+              „Ustawienia cookies” w stopce Serwisu, usuwając pliki cookies w
+              ustawieniach przeglądarki, korzystając z dodatku
               Google Analytics Opt-out lub pisząc na adres
               czegoznowu@wrednykubek.pl. Wycofanie zgody nie wpływa na zgodność
               z prawem przetwarzania dokonanego przed jej wycofaniem.

@@ -145,9 +145,10 @@ export default function PolitykaPrywatnosci() {
             Za Twoją zgodą zapisujemy ciasteczka analityczne Google (np.{" "}
             <code>_ga</code>, <code>_ga_*</code>), żeby wiedzieć, ile osób
             odwiedza sklep, skąd przychodzi i co ogląda. Nie widzimy przy tym,
-            kim jesteś – dostajemy zbiorcze statystyki. Zgoda jest dobrowolna i
-            możesz ją w każdej chwili wycofać (np. usuwając ciasteczka lub
-            blokując je w przeglądarce) – bez wpływu na zakupy. Szczegóły
+            kim jesteś – dostajemy zbiorcze statystyki. Zgoda jest dobrowolna, a
+            pytamy o nią w okienku przy pierwszej wizycie. Możesz ją w każdej
+            chwili zmienić lub wycofać linkiem „Ustawienia cookies” w stopce
+            strony – bez wpływu na zakupy. Szczegóły
             znajdziesz w pełnej wersji poniżej (punkt 10).
           </p>
         </section>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Facebook, Instagram } from "lucide-react";
 import { brand } from "@/config/theme";
+import { CookieSettingsButton } from "@/components/analytics/CookieConsentBanner";
 
 const socials = [
   {
@@ -82,6 +83,11 @@ export function Footer() {
                   </Link>
                 </li>
               ))}
+              {c.title === "Informacje" && (
+                <li>
+                  <CookieSettingsButton className="text-left hover:text-foreground" />
+                </li>
+              )}
             </ul>
           </div>
         ))}

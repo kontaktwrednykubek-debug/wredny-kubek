@@ -15,6 +15,7 @@ import { WrednyAssistant } from "@/components/WrednyAssistant";
 import { PromoBar } from "@/components/promo/PromoBar";
 import { PromoPopup } from "@/components/promo/PromoPopup";
 import { GoogleTagManager, GoogleTagManagerNoScript } from "@/components/analytics/GoogleTagManager";
+import { CookieConsentBanner } from "@/components/analytics/CookieConsentBanner";
 
 const inter = Inter({subsets:['latin'],variable:'--font-sans'});
 
@@ -112,6 +113,7 @@ export default function RootLayout({
           <React.Suspense fallback={null}>
             <PromoPopup />
           </React.Suspense>
+          <CookieConsentBanner />
           </PromoProvider>
         </ThemeProvider>
         <GoogleTagManager />
