@@ -4,14 +4,23 @@ import { render } from "@react-email/render";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { resolveResendFrom, resolveResendTo } from "@/lib/email/sendOrderEmail";
 import { AbandonedCartEmail } from "@/emails/AbandonedCartEmail";
-import { REMIND_AFTER_HOURS, REMIND_MAX_AGE_DAYS, type SavedCartItem } from "@/lib/cart/savedCarts";
+import {
+  REMIND_EVERY_DAYS,
+  REMIND_FIRST_AFTER_DAYS,
+  REMIND_STOP_AFTER_DAYS,
+  type SavedCartItem,
+} from "@/lib/cart/savedCarts";
+import { refreshSavedItems } from "@/lib/cart/refreshSavedItems";
 
 /**
- * Cron (vercel.json): jedno przypomnienie o porzuconym koszyku — tylko
- * koszyki ze zgodą, bez zmian od REMIND_AFTER_HOURS godzin, nie starsze niż
- * REMIND_MAX_AGE_DAYS dni. Autoryzacja: Authorization: Bearer CRON_SECRET.
+ * Cron (vercel.json, raz dziennie): przypomnienie o porzuconym koszyku mniej
+ * więcej raz w miesiącu — pierwsze po REMIND_FIRST_AFTER_DAYS dniach bez
+ * zmian, kolejne co REMIND_EVERY_DAYS dni, do REMIND_STOP_AFTER_DAYS dni.
+ * Tylko produkty nadal dostępne, z aktualną ceną. Autoryzacja: Bearer CRON_SECRET.
  */
 export const maxDuration = 60;
+
+const DAY = 86400_000;
 
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
@@ -26,19 +35,27 @@ export async function GET(req: Request) {
   const db = createSupabaseServiceClient();
   const { data: carts, error } = await db
     .from("saved_carts")
-    .select("id, email, items, total_grosze, token")
+    .select("id, email, items, token")
     .eq("consent", true)
-    .is("reminded_at", null)
     .gt("item_count", 0)
-    .lt("updated_at", new Date(now - REMIND_AFTER_HOURS * 3600_000).toISOString())
-    .gt("updated_at", new Date(now - REMIND_MAX_AGE_DAYS * 86400_000).toISOString())
+    .lt("updated_at", new Date(now - REMIND_FIRST_AFTER_DAYS * DAY).toISOString())
+    .gt("updated_at", new Date(now - REMIND_STOP_AFTER_DAYS * DAY).toISOString())
+    .or(`reminded_at.is.null,reminded_at.lt.${new Date(now - REMIND_EVERY_DAYS * DAY).toISOString()}`)
     .limit(40);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
   const resend = new Resend(apiKey);
   let sent = 0;
+  let skipped = 0;
   for (const cart of carts ?? []) {
-    const items = (cart.items as SavedCartItem[]) ?? [];
+    const items = await refreshSavedItems(db, (cart.items as SavedCartItem[]) ?? []);
+    if (!items.length) {
+      // Wszystko wyprzedane / wycofane — nie ma o czym przypominać.
+      await db.from("saved_carts").update({ reminded_at: new Date().toISOString() }).eq("id", cart.id);
+      skipped++;
+      continue;
+    }
+    const totalGr = items.reduce((s, i) => s + i.quantity * i.unitPriceGr, 0);
     const unsubscribeUrl = `${appUrl}/api/cart/unsubscribe?token=${cart.token}`;
     const html = await render(
       AbandonedCartEmail({
@@ -50,7 +67,7 @@ export async function GET(req: Request) {
           // Oryginał (nie .webp) — Outlook nie wyświetla WebP.
           imageUrl: i.previewUrl ? (i.previewUrl.startsWith("/") ? `${appUrl}${i.previewUrl}` : i.previewUrl) : undefined,
         })),
-        totalGr: cart.total_grosze as number,
+        totalGr,
         cartUrl: `${appUrl}/koszyk?przywroc=${cart.token}`,
         unsubscribeUrl,
       }),
@@ -58,7 +75,7 @@ export async function GET(req: Request) {
     const { error: sendErr } = await resend.emails.send({
       from: resolveResendFrom(),
       to: resolveResendTo(cart.email as string),
-      subject: "Twój kubek wciąż czeka w koszyku ☕",
+      subject: "Twoje kubki wciąż czekają w koszyku ☕",
       html,
       headers: {
         "List-Unsubscribe": `<${unsubscribeUrl}>`,
@@ -72,5 +89,5 @@ export async function GET(req: Request) {
     await db.from("saved_carts").update({ reminded_at: new Date().toISOString() }).eq("id", cart.id);
     sent++;
   }
-  return NextResponse.json({ checked: carts?.length ?? 0, sent });
+  return NextResponse.json({ checked: carts?.length ?? 0, sent, skipped });
 }

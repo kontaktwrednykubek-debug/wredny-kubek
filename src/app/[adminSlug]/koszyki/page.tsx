@@ -2,7 +2,7 @@ import { BellRing, Coins, Mail, ShoppingCart } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { formatPrice } from "@/lib/utils";
-import { REMIND_AFTER_HOURS, type SavedCartItem } from "@/lib/cart/savedCarts";
+import { REMIND_EVERY_DAYS, REMIND_FIRST_AFTER_DAYS, type SavedCartItem } from "@/lib/cart/savedCarts";
 
 export const metadata = { title: "Koszyki" };
 export const dynamic = "force-dynamic";
@@ -63,8 +63,8 @@ export default async function KoszykiPage() {
         <h1 className="text-2xl font-bold">Porzucone koszyki</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Koszyki zalogowanych klientów i gości, którzy wpisali e-mail w formularzu zamówienia, ale nie zapłacili.
-          Przypomnienie mailem idzie automatycznie raz dziennie (17:00), po {REMIND_AFTER_HOURS} godz. bez zakupu —
-          jedno na koszyk. Po zakupie koszyk znika z listy. Gość, który nie doszedł do formularza i nie jest
+          Przypomnienie mailem idzie automatycznie: pierwsze po {REMIND_FIRST_AFTER_DAYS} dniach bez zmian w koszyku,
+          kolejne co {REMIND_EVERY_DAYS} dni (najwyżej ok. 3), tylko z produktami, które nadal są dostępne. Po zakupie koszyk znika z listy. Gość, który nie doszedł do formularza i nie jest
           zalogowany, nie jest widoczny (jego koszyk jest tylko w przeglądarce).
         </p>
       </div>

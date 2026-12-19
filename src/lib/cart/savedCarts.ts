@@ -33,6 +33,11 @@ export function cartTotals(items: SavedCartItem[]) {
   };
 }
 
-/** Po ilu godzinach bez zakupu wysyłamy przypomnienie i do kiedy ma sens. */
-export const REMIND_AFTER_HOURS = 24;
-export const REMIND_MAX_AGE_DAYS = 8;
+/**
+ * Rytm przypomnień: pierwsze po REMIND_FIRST_AFTER_DAYS dniach bez zmian
+ * w koszyku, kolejne co REMIND_EVERY_DAYS dni, dopóki koszyk nie jest
+ * starszy niż REMIND_STOP_AFTER_DAYS (ok. 3 maile: dzień 25, 53, 81).
+ */
+export const REMIND_FIRST_AFTER_DAYS = 25;
+export const REMIND_EVERY_DAYS = 28;
+export const REMIND_STOP_AFTER_DAYS = 90;

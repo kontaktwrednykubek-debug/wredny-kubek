@@ -46,7 +46,7 @@ export function AbandonedCartEmail({
         </Text>
         <Text style={{ color: EMAIL_COLORS.muted, fontSize: "14px", lineHeight: "1.6", margin: "0 0 20px 0" }}>
           Zostawiłeś w koszyku kubki z charakterem. Nie obrażają się (jeszcze), ale tęsknią. Kliknij poniżej, a koszyk
-          wróci dokładnie taki, jak go zostawiłeś.
+          wróci — z aktualnymi cenami i tylko z tym, co nadal jest dostępne.
         </Text>
 
         {items.map((it, i) => (
@@ -98,8 +98,8 @@ export function AbandonedCartEmail({
       </Section>
 
       <Text style={{ color: EMAIL_COLORS.muted, fontSize: "11px", textAlign: "center", margin: "16px 0 0 0" }}>
-        Dostajesz tę wiadomość, bo zostawiłeś produkty w koszyku w sklepie wrednykubek.pl. To jedyne
-        przypomnienie o tym koszyku.{" "}
+        Dostajesz tę wiadomość, bo zostawiłeś produkty w koszyku w sklepie wrednykubek.pl. Przypominamy
+        najwyżej raz w miesiącu.{" "}
         <Link href={unsubscribeUrl} style={{ color: EMAIL_COLORS.muted, textDecoration: "underline" }}>
           Wypisz mnie z przypomnień
         </Link>

@@ -550,7 +550,7 @@ export function CheckoutClient({
                 />
                 <FieldError name="email" />
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Jeśli nie dokończysz zamówienia, przypomnimy Ci raz mailem o koszyku (z linkiem do wypisania).
+                  Jeśli nie dokończysz zamówienia, możemy raz w miesiącu przypomnieć Ci mailem o koszyku (z linkiem do wypisania).
                 </p>
                 {!userEmail && (
                   <span className="mt-1 block text-xs text-muted-foreground">
