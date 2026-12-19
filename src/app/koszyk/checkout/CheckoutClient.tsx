@@ -379,6 +379,7 @@ export function CheckoutClient({
             variantOptional: i.variantOptional,
             quantity: i.quantity,
             unitPriceGr: i.unitPriceGr,
+            ...(i.isGratis ? { isGratis: true } : {}),
             previewUrl: i.previewUrl ?? null,
           };
 
@@ -395,7 +396,16 @@ export function CheckoutClient({
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        if (body.code === "OUT_OF_STOCK") {
+        if (body.code === "PRICE_CHANGED" && Array.isArray(body.prices)) {
+          // Serwer policzył inne ceny — podmień je w koszyku (ta sama kolejność pozycji).
+          const prices = body.prices as number[];
+          useCart.setState((st) => ({
+            items: st.items.map((it, idx) =>
+              typeof prices[idx] === "number" ? { ...it, unitPriceGr: prices[idx] } : it,
+            ),
+          }));
+          setError(body.error);
+        } else if (body.code === "OUT_OF_STOCK") {
           setStockError({
             label: body.label ?? body.error ?? "Produkt",
             available: body.available ?? 0,

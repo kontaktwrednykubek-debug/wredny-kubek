@@ -4,6 +4,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { isValidPhone, normalizePhone } from "@/lib/phone";
 import { validateDiscountCode } from "@/lib/discount/service";
+import { priceOrderItems } from "@/lib/orderPricing";
 
 const bodySchema = z.object({
   shipping: z.object({
@@ -52,7 +53,10 @@ const bodySchema = z.object({
         variantOptional: z.boolean().optional(),
         addonIds: z.array(z.string().uuid()).max(10).optional(),
         quantity: z.number().int().min(1).max(999),
+        // Cena z przeglądarki służy tylko do wykrycia zmiany ceny — do zamówienia
+        // zawsze bierzemy cenę policzoną przez serwer (priceOrderItems).
         unitPriceGr: z.number().int().min(0),
+        isGratis: z.boolean().optional(),
         previewUrl: z.string().url().optional().nullable(),
       }),
     )
@@ -77,7 +81,26 @@ export async function POST(req: Request) {
     );
   }
 
-  const { shipping, items, discountCode } = parsed.data;
+  const { shipping, items: rawItems, discountCode } = parsed.data;
+
+  // CENY: liczone po stronie serwera z bazy — klient nie może ich ustawić.
+  const priced = await priceOrderItems(createSupabaseServiceClient(), rawItems);
+  if (!priced.ok) {
+    return NextResponse.json({ error: priced.error, code: "PRICE_INVALID" }, { status: 400 });
+  }
+  // Cena wzrosła względem koszyka (np. koniec obniżki) — nie obciążamy klienta
+  // po cichu: zwracamy nowe ceny, koszyk je podmienia, klient klika ponownie.
+  if (rawItems.some((it, i) => priced.prices[i] > it.unitPriceGr)) {
+    return NextResponse.json(
+      {
+        error: "Ceny niektórych produktów się zmieniły. Zaktualizowaliśmy koszyk — sprawdź sumę i kliknij ponownie.",
+        code: "PRICE_CHANGED",
+        prices: priced.prices,
+      },
+      { status: 409 },
+    );
+  }
+  const items = rawItems.map((it, i) => ({ ...it, unitPriceGr: priced.prices[i] }));
   
   console.log("[orders-api] Request items:", items.map(i => ({
     productId: i.productId,
