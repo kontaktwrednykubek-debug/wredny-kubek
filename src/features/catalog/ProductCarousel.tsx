@@ -71,7 +71,7 @@ export function ProductCarousel({ products }: { products: CarouselProduct[] }) {
 
       <div
         ref={trackRef}
-        className="-mx-2 flex snap-x snap-mandatory gap-5 overflow-x-auto scroll-smooth px-2 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="-mx-2 flex snap-x snap-mandatory gap-5 overflow-x-auto px-2 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {products.map((p) => {
           const cover = p.images?.[0];

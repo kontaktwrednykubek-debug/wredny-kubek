@@ -87,7 +87,7 @@ export function TikTokSection() {
 
           <div
             ref={trackRef}
-            className="-mx-2 flex snap-x snap-mandatory gap-5 overflow-x-auto scroll-smooth px-2 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="-mx-2 flex snap-x snap-mandatory gap-5 overflow-x-auto px-2 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {items.map((t) => (
               <button

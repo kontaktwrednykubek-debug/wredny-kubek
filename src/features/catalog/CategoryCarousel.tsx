@@ -45,7 +45,7 @@ export function CategoryCarousel({ categories }: { categories: CategoryCard[] })
 
       <div
         ref={ref}
-        className="flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {categories.map((c) => (
           <Link
