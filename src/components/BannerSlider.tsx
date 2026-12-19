@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -53,42 +52,31 @@ export function BannerSlider({ banners }: { banners: Banner[] }) {
           className={`transition-opacity duration-700 ${i === index ? "opacity-100 relative z-10" : "opacity-0 absolute inset-0 z-0"}`}
         >
           <Wrapper banner={b}>
-            {/* Telefon: wersja mobilna 2:3 (jeśli wgrana) */}
-            {b.image_url_mobile && (
-              <div className="block md:hidden relative w-full" style={{ aspectRatio: "2/3" }}>
-                <Image
-                  src={b.image_url_mobile}
+            {/*
+              Jeden <picture> zamiast osobnych obrazów dla telefonu i desktopu:
+              przeglądarka pobiera tylko wersję pasującą do ekranu.
+              Telefon: wersja mobilna 2:3 (object-cover) lub — gdy jej brak —
+              desktopowa przycięta do 16:5. Desktop: 16:9 bez przycinania.
+            */}
+            <div
+              className={`relative w-full md:aspect-video ${
+                b.image_url_mobile ? "aspect-[2/3]" : "aspect-[16/5]"
+              }`}
+            >
+              <picture>
+                {b.image_url_mobile && (
+                  <source media="(min-width: 768px)" srcSet={b.image_url} />
+                )}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={b.image_url_mobile ?? b.image_url}
                   alt={b.alt_text ?? b.title ?? "Baner promocyjny"}
-                  fill
-                  priority={i === 0}
-                  className="object-cover"
-                  sizes="100vw"
+                  fetchPriority={i === 0 ? "high" : "low"}
+                  loading={i === 0 ? "eager" : "lazy"}
+                  decoding="async"
+                  className="absolute inset-0 h-full w-full object-cover md:object-contain"
                 />
-              </div>
-            )}
-            {/* Telefon fallback (brak wersji mobilnej): desktop 16:5 */}
-            {!b.image_url_mobile && (
-              <div className="block md:hidden relative w-full" style={{ aspectRatio: "16/5" }}>
-                <Image
-                  src={b.image_url}
-                  alt={b.alt_text ?? b.title ?? "Baner promocyjny"}
-                  fill
-                  priority={i === 0}
-                  className="object-cover"
-                  sizes="100vw"
-                />
-              </div>
-            )}
-            {/* Desktop: naturalny aspect ratio 1920:600 — pełny baner bez przycinania */}
-            <div className="hidden md:block relative w-full" style={{ aspectRatio: "16/9" }}>
-              <Image
-                src={b.image_url}
-                alt={b.alt_text ?? b.title ?? "Baner promocyjny"}
-                fill
-                priority={i === 0}
-                className="object-contain"
-                sizes="100vw"
-              />
+              </picture>
             </div>
           </Wrapper>
         </div>
