@@ -22,6 +22,9 @@ const nextConfig = {
   },
   experimental: {
     serverActions: { bodySizeLimit: "10mb" },
+    // Pakiet zbiorczy "radix-ui" bez tego trafia do przeglądarki w całości
+    // (~70 KB gz), choć używamy tylko Slot i Dialog.
+    optimizePackageImports: ["radix-ui"],
   },
   async headers() {
     return [
