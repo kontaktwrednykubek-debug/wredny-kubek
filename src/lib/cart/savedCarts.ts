@@ -34,10 +34,22 @@ export function cartTotals(items: SavedCartItem[]) {
 }
 
 /**
- * Rytm przypomnień: pierwsze po REMIND_FIRST_AFTER_DAYS dniach bez zmian
- * w koszyku, kolejne co REMIND_EVERY_DAYS dni, dopóki koszyk nie jest
- * starszy niż REMIND_STOP_AFTER_DAYS (ok. 3 maile: dzień 25, 53, 81).
+ * Rytm przypomnień: pierwsze REMIND_FIRST_AFTER_HOURS godz. po ostatniej
+ * zmianie koszyka, kolejne co REMIND_EVERY_DAYS dni, razem REMIND_MAX_COUNT.
+ * Po ostatnim koszyk jest usuwany z bazy.
  */
-export const REMIND_FIRST_AFTER_DAYS = 25;
+export const REMIND_FIRST_AFTER_HOURS = 24;
 export const REMIND_EVERY_DAYS = 28;
-export const REMIND_STOP_AFTER_DAYS = 90;
+export const REMIND_MAX_COUNT = 3;
+
+/**
+ * Ile przypomnień już poszło w obecnym cyklu (od ostatniej zmiany koszyka).
+ * Bez osobnej kolumny: przypomnienia idą w dniu ~1, ~29, ~57 od zmiany,
+ * więc liczba wynika z odstępu reminded_at − updated_at.
+ */
+export function remindersSent(updatedAt: string, remindedAt: string | null): number {
+  if (!remindedAt) return 0;
+  const gap = Date.parse(remindedAt) - Date.parse(updatedAt);
+  if (gap < 0) return 0; // koszyk zmieniony po przypomnieniu — nowy cykl
+  return 1 + Math.floor(gap / ((REMIND_EVERY_DAYS - 1) * 86400_000));
+}

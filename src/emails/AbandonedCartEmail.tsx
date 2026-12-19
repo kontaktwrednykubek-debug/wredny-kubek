@@ -98,8 +98,8 @@ export function AbandonedCartEmail({
       </Section>
 
       <Text style={{ color: EMAIL_COLORS.muted, fontSize: "11px", textAlign: "center", margin: "16px 0 0 0" }}>
-        Dostajesz tę wiadomość, bo zostawiłeś produkty w koszyku w sklepie wrednykubek.pl. Przypominamy
-        najwyżej raz w miesiącu.{" "}
+        Dostajesz tę wiadomość, bo zostawiłeś produkty w koszyku w sklepie wrednykubek.pl. Wyślemy
+        najwyżej 3 przypomnienia.{" "}
         <Link href={unsubscribeUrl} style={{ color: EMAIL_COLORS.muted, textDecoration: "underline" }}>
           Wypisz mnie z przypomnień
         </Link>
