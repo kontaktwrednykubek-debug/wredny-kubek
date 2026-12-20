@@ -51,7 +51,8 @@ export async function POST(req: Request) {
     .eq("cart_key", cartKey)
     .maybeSingle();
 
-  const itemsChanged = JSON.stringify(existing?.items ?? null) !== JSON.stringify(items);
+  // jsonb w Postgresie zmienia kolejność kluczy — porównujemy po posortowaniu.
+  const itemsChanged = stableJson(existing?.items ?? null) !== stableJson(items);
   const row: Record<string, unknown> = {
     cart_key: cartKey,
     user_id: user?.id ?? null,
@@ -72,4 +73,12 @@ export async function POST(req: Request) {
   const { error } = await db.from("saved_carts").upsert(row, { onConflict: "cart_key" });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ saved: true });
+}
+
+function stableJson(v: unknown): string {
+  return JSON.stringify(v, (_k, val) =>
+    val && typeof val === "object" && !Array.isArray(val)
+      ? Object.fromEntries(Object.keys(val).sort().map((k) => [k, (val as Record<string, unknown>)[k]]))
+      : val,
+  );
 }
