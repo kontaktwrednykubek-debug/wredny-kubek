@@ -221,6 +221,16 @@ export default async function AdminOrdersPage() {
                         <code className="font-mono">{ship.parcelCode}</code>
                       </p>
                     )}
+                    {ship.note?.trim() && (
+                      <div className="rounded-xl border-2 border-red-600 bg-red-500/10 px-3 py-2 text-red-600 dark:border-red-500 dark:text-red-400">
+                        <p className="text-[11px] font-bold uppercase tracking-wider">
+                          Uwagi klienta
+                        </p>
+                        <p className="mt-0.5 whitespace-pre-line break-words text-sm font-bold">
+                          {ship.note}
+                        </p>
+                      </div>
+                    )}
                   </div>
 
                   <div className="text-right">

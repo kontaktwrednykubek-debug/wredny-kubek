@@ -62,6 +62,9 @@ const BASE_CSS = `
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .big { font-size: 15px; font-weight: 700; }
   .total { font-size: 16px; font-weight: 700; }
+  .note { border: 3px solid #dc2626; color: #dc2626; break-inside: avoid; page-break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .note h2 { color: #dc2626; font-weight: 700; }
+  .note .big { white-space: pre-line; overflow-wrap: anywhere; }
 `;
 
 function printHtml(title: string, body: string) {
@@ -154,9 +157,10 @@ function slipHtml(o: PrintableOrder): string {
         <h2>Dostawa</h2>
         <div class="big">${esc(method ?? "—")}</div>
         ${parcel ? `<div style="margin-top:6px">Paczkomat: <span class="mono big">${esc(parcel)}</span></div>` : ""}
-        ${note ? `<div style="margin-top:6px"><span class="muted">Uwagi:</span> ${esc(note)}</div>` : ""}
       </div>
     </div>
+
+    ${note ? `<div class="box note"><h2>Uwagi klienta</h2><div class="big">${esc(note)}</div></div>` : ""}
 
     <div class="box">
       <h2>Produkty</h2>

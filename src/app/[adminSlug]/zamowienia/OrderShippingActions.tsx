@@ -246,7 +246,11 @@ function LabelDialog({
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const fields: { label: string; value: string | undefined }[] = [
+  const fields: {
+    label: string;
+    value: string | undefined;
+    highlight?: boolean;
+  }[] = [
     { label: "Imię i nazwisko", value: shipping.fullName },
     { label: "E-mail", value: shipping.email },
     { label: "Telefon", value: shipping.phone },
@@ -260,7 +264,7 @@ function LabelDialog({
     },
     { label: "Kod paczkomatu", value: shipping.parcelCode },
     { label: "Sposób dostawy", value: shipping.shippingMethodName },
-    { label: "Uwagi", value: shipping.note },
+    { label: "Uwagi", value: shipping.note?.trim(), highlight: true },
     { label: "Nr zamówienia", value: orderId },
   ].filter((f) => Boolean(f.value));
 
@@ -297,6 +301,8 @@ function LabelDialog({
                 key={f.label}
                 label={f.label}
                 value={f.value as string}
+                highlight={f.highlight}
+                multiline={f.highlight}
               />
             ))
           )}
@@ -315,10 +321,13 @@ function CopyRow({
   label,
   value,
   multiline,
+  highlight,
 }: {
   label: string;
   value: string;
   multiline?: boolean;
+  /** Czerwona ramka i tekst — np. uwagi klienta, których nie wolno przeoczyć. */
+  highlight?: boolean;
 }) {
   const [copied, setCopied] = React.useState(false);
 
@@ -341,15 +350,25 @@ function CopyRow({
   }
 
   return (
-    <div className="rounded-xl border border-border bg-background p-3">
-      <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+    <div
+      className={`rounded-xl p-3 ${
+        highlight
+          ? "border-2 border-red-600 bg-red-500/10 text-red-600 dark:border-red-500 dark:text-red-400"
+          : "border border-border bg-background"
+      }`}
+    >
+      <p
+        className={`text-[11px] uppercase tracking-wider ${
+          highlight ? "font-bold" : "font-semibold text-muted-foreground"
+        }`}
+      >
         {label}
       </p>
       <div className="mt-1 flex items-start gap-2">
         <p
-          className={`flex-1 break-words text-sm font-medium ${
-            multiline ? "whitespace-pre-line" : ""
-          }`}
+          className={`flex-1 break-words text-sm ${
+            highlight ? "font-bold" : "font-medium"
+          } ${multiline ? "whitespace-pre-line" : ""}`}
         >
           {value}
         </p>
